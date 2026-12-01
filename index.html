@@ -4,152 +4,125 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>스테가노그래피 콘솔</title>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-
         :root {
-            --bg-primary: #0b0f0c;
-            --bg-secondary: #101511;
-            --bg-tertiary: #151c17;
-            --bg-card: #0f1411;
-            --text-primary: #e6f2e9;
-            --text-secondary: #9ab3a2;
-            --text-muted: #6d8074;
-            --accent-primary: #3b82c4;
-            --accent-secondary: #1769aa;
-            --accent-glow: rgba(59, 130, 196, 0.2);
-            --warning: #e0b84c;
-            --error: #e06c75;
-            --success: #1769aa;
-            --border: #1f2a22;
-            --border-hover: #2c3a2f;
-            --gradient-1: linear-gradient(0deg, #3b82c4 0%, #3b82c4 100%);
-            --gradient-2: linear-gradient(0deg, #1769aa 0%, #1769aa 100%);
-            --gradient-3: linear-gradient(0deg, #1769aa 0%, #1769aa 100%);
-            --shadow-glow: none;
+            --bg-primary: #f5f5f5;
+            --bg-tertiary: #f3f3f3;
+            --bg-card: white;
+            --text-primary: black;
+            --text-secondary: #333;
+            --text-muted: #555;
+            --accent-primary: #555;
+            --success: #315d35;
+            --warning: #765000;
+            --error: #b00000;
+            --border: #aaa;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         }
 
-        * {
+        *, *::before, *::after {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
+            border-radius: 0 !important;
+            box-shadow: none !important;
         }
 
         body {
-            font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            font-size: 14px;
             background: var(--bg-primary);
             color: var(--text-primary);
             min-height: 100vh;
-            line-height: 1.6;
+            line-height: 1.5;
             transition: background 0.2s ease, color 0.2s ease;
         }
 
-        /* Background Pattern */
-        body::before {
-            content: '';
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background:
-                repeating-linear-gradient(0deg, rgba(90, 140, 110, 0.08) 0, rgba(90, 140, 110, 0.08) 1px, transparent 1px, transparent 24px),
-                repeating-linear-gradient(90deg, rgba(90, 140, 110, 0.08) 0, rgba(90, 140, 110, 0.08) 1px, transparent 1px, transparent 24px);
-            pointer-events: none;
-            z-index: -1;
-        }
-
         .container {
-            max-width: 1400px;
+            max-width: 1100px;
             margin: 0 auto;
-            padding: 2rem;
+            padding: 20px 18px;
         }
 
         /* Header */
         header {
-            text-align: center;
-            margin-bottom: 3rem;
-            padding-top: 1rem;
+            text-align: left;
+            margin-bottom: 16px;
         }
 
         .logo {
             display: inline-flex;
             align-items: center;
             gap: 1rem;
-            margin-bottom: 1rem;
-        }
-
-        .logo-icon {
-            width: 48px;
-            height: 48px;
-            background: transparent;
-            border-radius: 6px;
-            border: 1px solid var(--accent-primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.2rem;
-            color: var(--accent-primary);
+            margin-bottom: 0.35rem;
         }
 
         h1 {
-            font-size: 2.1rem;
+            font-size: 1.5rem;
             font-weight: 600;
-            color: var(--accent-primary);
-            letter-spacing: 0.5px;
+            color: var(--text-primary);
+            letter-spacing: 0;
+        }
+
+        h2, h3, .card-title, .result-title, .info-panel-title {
+            letter-spacing: -0.02em;
         }
 
         .subtitle {
             color: var(--text-secondary);
-            font-size: 0.95rem;
-            max-width: 600px;
-            margin: 0 auto;
+            font-size: 0.86rem;
+            max-width: 620px;
+            margin: 0 auto 0 0;
+        }
+
+        /* Buttons: native system look */
+        button {
+            appearance: auto;
+            background: buttonface;
+            color: buttontext;
+            border: 2px outset buttonborder;
+            transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+        }
+
+        button:disabled {
+            color: GrayText;
+        }
+
+        .mode-tab:not(.active):hover,
+        .small-btn:hover,
+        .btn-generate:hover,
+        .btn-secondary:hover {
+            border-color: var(--accent-primary);
+        }
+
+        .mode-tab.active,
+        .chip.active {
+            border-style: inset;
         }
 
         /* Mode Tabs */
         .mode-tabs {
             display: flex;
             justify-content: center;
-            gap: 1rem;
-            margin-bottom: 2rem;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
         }
 
         .mode-tab {
-            padding: 0.9rem 2rem;
-            background: var(--bg-secondary);
-            border: 1px solid var(--border);
-            border-radius: 6px;
+            padding: 0.45rem 0.9rem;
             cursor: pointer;
-            font-size: 1rem;
+            font-size: 0.9rem;
             font-weight: 600;
-            color: var(--text-secondary);
-            transition: all 0.2s ease;
             display: flex;
             align-items: center;
             gap: 0.5rem;
-        }
-
-        .mode-tab:hover {
-            border-color: var(--accent-primary);
-            color: var(--text-primary);
-        }
-
-        .mode-tab.active {
-            background: var(--accent-primary);
-            border-color: var(--accent-primary);
-            color: #0b0f0c;
-        }
-
-        .mode-tab .icon {
-            font-size: 1.2rem;
         }
 
         /* Main Layout */
         .main-content {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 2rem;
+            gap: 1rem;
         }
 
         @media (max-width: 1024px) {
@@ -162,69 +135,44 @@
         .card {
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 8px;
-            padding: 2rem;
+            padding: 1rem;
             transition: border-color 0.2s ease;
         }
 
-        .card:hover {
-            border-color: var(--border-hover);
-        }
-
         .card-title {
-            font-size: 1.25rem;
+            font-size: 1rem;
             font-weight: 600;
-            margin-bottom: 1.5rem;
+            margin-bottom: 0.85rem;
             display: flex;
             align-items: center;
-            gap: 0.75rem;
-        }
-
-        .card-title .icon {
-            width: 32px;
-            height: 32px;
-            background: var(--bg-tertiary);
-            border-radius: 6px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            gap: 0.5rem;
         }
 
         /* Upload Zone */
         .upload-zone {
             border: 1px dashed var(--border);
-            border-radius: 8px;
-            padding: 3rem 2rem;
+            padding: 26px 16px;
             text-align: center;
             cursor: pointer;
             transition: all 0.2s ease;
-            background: var(--bg-secondary);
+            background: #f8f8f8;
             position: relative;
             overflow: hidden;
         }
 
-        .upload-zone:hover {
-            border-color: var(--accent-primary);
-            background: rgba(59, 130, 196, 0.05);
-        }
-
+        .upload-zone:hover,
         .upload-zone.dragover {
             border-color: var(--accent-primary);
-            background: rgba(59, 130, 196, 0.08);
+            background: #eee;
         }
 
         .upload-zone.has-image {
-            padding: 1rem;
-        }
-
-        .upload-icon {
-            font-size: 3rem;
-            margin-bottom: 1rem;
+            padding: 12px;
         }
 
         .upload-text {
             color: var(--text-secondary);
-            font-size: 1rem;
+            font-size: 0.9rem;
         }
 
         .upload-text strong {
@@ -232,9 +180,9 @@
         }
 
         .upload-hint {
-            font-size: 0.85rem;
+            font-size: 0.8rem;
             color: var(--text-muted);
-            margin-top: 0.5rem;
+            margin-top: 0.3rem;
         }
 
         .upload-zone input[type="file"] {
@@ -245,7 +193,6 @@
         .image-preview {
             max-width: 100%;
             max-height: 300px;
-            border-radius: 6px;
             display: none;
         }
 
@@ -259,10 +206,9 @@
         }
 
         .image-info {
-            margin-top: 1rem;
-            padding: 1rem;
+            margin-top: 0.9rem;
+            padding: 0.75rem;
             background: var(--bg-tertiary);
-            border-radius: 6px;
             display: none;
         }
 
@@ -283,13 +229,12 @@
 
         .image-info-value {
             color: var(--text-primary);
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-mono);
         }
 
         .capacity-bar {
             height: 8px;
             background: var(--bg-primary);
-            border-radius: 4px;
             margin-top: 1rem;
             overflow: hidden;
         }
@@ -297,7 +242,6 @@
         .capacity-fill {
             height: 100%;
             background: var(--accent-primary);
-            border-radius: 4px;
             transition: width 0.2s ease;
             width: 0%;
         }
@@ -321,40 +265,29 @@
             padding: 0.6rem 0.75rem;
             background: var(--bg-tertiary);
             border: 1px solid var(--border);
-            border-radius: 6px;
             font-size: 0.9rem;
         }
 
         .file-item button {
-            background: none;
-            border: none;
-            color: var(--text-muted);
             cursor: pointer;
             font-size: 1rem;
         }
 
-        .section-divider {
-            height: 1px;
-            background: var(--border);
-            margin: 1.5rem 0;
-        }
-
         .settings-section {
-            margin-top: 1.5rem;
-            padding: 1rem;
+            margin-top: 0.9rem;
+            padding: 0.75rem;
             background: var(--bg-tertiary);
             border: 1px solid var(--border);
-            border-radius: 6px;
         }
 
         .settings-section h3 {
-            font-size: 1rem;
-            margin-bottom: 0.75rem;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
         }
 
         .settings-grid {
             display: grid;
-            gap: 0.75rem;
+            gap: 0.5rem;
         }
 
         .option-group {
@@ -364,19 +297,9 @@
         }
 
         .chip {
-            padding: 0.35rem 0.7rem;
-            border-radius: 999px;
-            border: 1px solid var(--border);
-            background: var(--bg-card);
-            font-size: 0.85rem;
+            padding: 0.3rem 0.55rem;
+            font-size: 0.8rem;
             cursor: pointer;
-            color: var(--text-secondary);
-        }
-
-        .chip.active {
-            background: var(--accent-primary);
-            color: #0b0f0c;
-            border-color: var(--accent-primary);
         }
 
         .toggle-row {
@@ -392,6 +315,12 @@
             transform: scale(1.1);
         }
 
+        .seed-input {
+            margin-top: 0.5rem;
+            width: 100%;
+            padding: 0.6rem;
+        }
+
         .inline-actions {
             display: flex;
             flex-wrap: wrap;
@@ -400,18 +329,9 @@
         }
 
         .small-btn {
-            padding: 0.4rem 0.7rem;
-            border-radius: 6px;
-            border: 1px solid var(--border);
-            background: var(--bg-card);
-            color: var(--text-primary);
+            padding: 0.3rem 0.55rem;
             cursor: pointer;
-            font-size: 0.85rem;
-        }
-
-        .small-btn:hover {
-            border-color: var(--accent-primary);
-            color: var(--accent-primary);
+            font-size: 0.8rem;
         }
 
         .helper-text {
@@ -423,7 +343,6 @@
         .status-box {
             margin-top: 0.75rem;
             padding: 0.75rem;
-            border-radius: 6px;
             border: 1px solid var(--border);
             background: var(--bg-card);
             font-size: 0.9rem;
@@ -440,11 +359,10 @@
         }
 
         .history-panel {
-            margin-top: 2rem;
-            padding: 1.5rem;
+            margin-top: 1rem;
+            padding: 1rem;
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 8px;
         }
 
         .history-list {
@@ -456,8 +374,8 @@
 
         .history-item {
             padding: 0.75rem;
-            border-radius: 6px;
-            background: var(--bg-tertiary);
+            background: var(--bg-card);
+            border: 1px solid var(--border);
             font-size: 0.85rem;
             display: flex;
             justify-content: space-between;
@@ -467,42 +385,59 @@
 
         .badge {
             padding: 0.15rem 0.5rem;
-            border-radius: 999px;
             background: var(--bg-card);
             border: 1px solid var(--border);
             font-size: 0.75rem;
             color: var(--text-secondary);
         }
 
-        /* Text Input */
-        .text-input-wrapper {
-            margin-top: 1.5rem;
+        /* Text Inputs */
+        input,
+        textarea,
+        select {
+            background: white;
+            color: black;
+            border: 1px solid var(--border);
+        }
+
+        input:focus,
+        textarea:focus {
+            border-color: var(--accent-primary);
+        }
+
+        input[type="checkbox"],
+        input[type="radio"] {
+            accent-color: auto;
+        }
+
+        .text-input-wrapper,
+        .password-wrapper {
+            margin-top: 1rem;
+        }
+
+        .text-input-wrapper label,
+        .password-wrapper label {
+            display: block;
+            font-weight: 500;
+            margin-bottom: 0.4rem;
         }
 
         .text-input-wrapper label {
-            display: block;
-            font-weight: 500;
-            margin-bottom: 0.75rem;
             color: var(--text-primary);
         }
 
         textarea {
             width: 100%;
-            min-height: 150px;
-            padding: 1rem;
-            background: var(--bg-tertiary);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            color: var(--text-primary);
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.95rem;
+            min-height: 110px;
+            padding: 0.65rem;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
             resize: vertical;
             transition: border-color 0.3s ease;
         }
 
         textarea:focus {
             outline: none;
-            border-color: var(--accent-primary);
         }
 
         textarea::placeholder {
@@ -514,7 +449,7 @@
             font-size: 0.85rem;
             color: var(--text-muted);
             margin-top: 0.5rem;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-mono);
         }
 
         .char-count.warning {
@@ -526,16 +461,6 @@
         }
 
         /* Password Input */
-        .password-wrapper {
-            margin-top: 1.5rem;
-        }
-
-        .password-wrapper label {
-            display: block;
-            font-weight: 500;
-            margin-bottom: 0.75rem;
-        }
-
         .password-input-group {
             display: flex;
             gap: 0.75rem;
@@ -548,46 +473,23 @@
 
         .password-field input {
             width: 100%;
-            padding: 1rem 3rem 1rem 1rem;
-            background: var(--bg-tertiary);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            color: var(--text-primary);
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 1rem;
-        }
-
-        .password-field input:focus {
-            outline: none;
-            border-color: var(--accent-primary);
+            padding: 0.65rem 3.5rem 0.65rem 0.7rem;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
         }
 
         .password-toggle {
             position: absolute;
             right: 1rem;
             top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            color: var(--text-muted);
             cursor: pointer;
             font-size: 1.2rem;
         }
 
         .btn-generate {
-            padding: 1rem 1.5rem;
-            background: var(--bg-tertiary);
-            border: 1px solid var(--border);
-            border-radius: 6px;
-            color: var(--text-primary);
+            padding: 0.55rem 0.85rem;
             cursor: pointer;
-            font-size: 1.2rem;
-            transition: all 0.2s ease;
-        }
-
-        .btn-generate:hover {
-            border-color: var(--accent-primary);
-            color: var(--accent-primary);
+            font-size: 0.9rem;
         }
 
         .password-strength {
@@ -606,7 +508,6 @@
             width: 40px;
             height: 4px;
             background: var(--bg-tertiary);
-            border-radius: 2px;
             transition: background 0.3s ease;
         }
 
@@ -622,30 +523,20 @@
         /* Action Buttons */
         .action-buttons {
             display: flex;
-            gap: 1rem;
-            margin-top: 2rem;
+            gap: 0.6rem;
+            margin-top: 1rem;
         }
 
         .btn {
             flex: 1;
-            padding: 1rem 2rem;
-            border-radius: 6px;
-            font-size: 1rem;
+            padding: 0.55rem 0.85rem;
+            font-size: 0.9rem;
             font-weight: 600;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 0.5rem;
-            transition: all 0.2s ease;
-            border: 1px solid var(--border);
-        }
-
-        .btn-primary {
-            background: var(--accent-primary);
-            color: #0b0f0c;
-            border-color: var(--accent-primary);
-            box-shadow: none;
         }
 
         .btn-primary:hover {
@@ -656,16 +547,6 @@
             opacity: 0.5;
             cursor: not-allowed;
             filter: none;
-        }
-
-        .btn-secondary {
-            background: var(--bg-tertiary);
-            border: 1px solid var(--border);
-            color: var(--text-primary);
-        }
-
-        .btn-secondary:hover {
-            border-color: var(--accent-primary);
         }
 
         /* Result Section */
@@ -713,57 +594,84 @@
         .comparison-item img {
             max-width: 100%;
             max-height: 200px;
-            border-radius: 10px;
             border: 1px solid var(--border);
         }
 
         .decoded-text {
             background: var(--bg-tertiary);
             border: 1px solid var(--border);
-            border-radius: 6px;
             padding: 1.5rem;
-            font-family: 'JetBrains Mono', monospace;
+            font-family: var(--font-mono);
             white-space: pre-wrap;
             word-break: break-word;
             max-height: 300px;
             overflow-y: auto;
         }
 
-        /* Info Panel */
-        .info-panel {
-            margin-top: 2rem;
-            padding: 1.5rem;
-            background: var(--bg-tertiary);
+        /* Info Panel & How It Works */
+        .info-panel,
+        .how-it-works {
+            margin-top: 1.25rem;
+            padding: 1rem 1.25rem;
+            background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 8px;
         }
 
         .info-panel-title {
             font-weight: 600;
-            margin-bottom: 1rem;
+            font-size: 1rem;
+            margin-bottom: 0.65rem;
             display: flex;
             align-items: center;
             gap: 0.5rem;
             color: var(--accent-primary);
         }
 
+        .how-it-works h2 {
+            text-align: left;
+            margin-bottom: 0.65rem;
+            font-size: 1rem;
+        }
+
+        .info-list,
+        .steps {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 0.35rem 1.5rem;
+        }
+
         .info-list {
             list-style: none;
         }
 
-        .info-list li {
-            padding: 0.5rem 0;
+        .info-list li,
+        .step {
+            display: list-item;
+            list-style: disc;
+            margin-left: 1rem;
             color: var(--text-secondary);
-            font-size: 0.95rem;
-            display: flex;
-            align-items: flex-start;
-            gap: 0.75rem;
+            font-size: 0.82rem;
+            line-height: 1.45;
         }
 
-        .info-list li::before {
-            content: '';
+        .info-list li::marker,
+        .step::marker {
             color: var(--accent-primary);
-            font-weight: bold;
+        }
+
+        .step {
+            text-align: left;
+        }
+
+        .step-title {
+            display: inline;
+            color: var(--text-primary);
+            font-weight: 600;
+        }
+
+        .step-desc {
+            display: inline;
+            color: var(--text-secondary);
         }
 
         /* Toast Notifications */
@@ -781,8 +689,6 @@
             padding: 1rem 1.5rem;
             background: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 6px;
-            box-shadow: none;
             display: flex;
             align-items: center;
             gap: 0.75rem;
@@ -793,10 +699,6 @@
         .toast.success { border-color: var(--success); }
         .toast.error { border-color: var(--error); }
         .toast.warning { border-color: var(--warning); }
-
-        .toast-icon {
-            font-size: 1.2rem;
-        }
 
         .toast-message {
             flex: 1;
@@ -839,8 +741,7 @@
             height: 60px;
             border: 3px solid var(--bg-tertiary);
             border-top-color: var(--accent-primary);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
+            animation: spin 1s steps(8, end) infinite;
         }
 
         @keyframes spin {
@@ -848,7 +749,7 @@
         }
 
         .loading-text {
-            color: var(--text-secondary);
+            color: #fff;
             font-size: 1.1rem;
         }
 
@@ -856,7 +757,6 @@
             width: 200px;
             height: 4px;
             background: var(--bg-tertiary);
-            border-radius: 2px;
             overflow: hidden;
         }
 
@@ -871,65 +771,32 @@
             display: none;
         }
 
-        /* How It Works Section */
-        .how-it-works {
-            margin-top: 3rem;
-            padding: 2rem;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 8px;
-        }
-
-        .how-it-works h2 {
+        /* Footer */
+        footer {
             text-align: center;
-            margin-bottom: 2rem;
-            font-size: 1.5rem;
+            padding: 16px;
+            color: var(--text-muted);
+            font-size: 0.78rem;
         }
 
-        .steps {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 1.5rem;
+        footer a {
+            color: #0000ee;
+            text-decoration: underline;
         }
 
-        .step {
-            text-align: center;
-            padding: 1.5rem;
+        button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible {
+            outline: auto;
+            outline-offset: 2px;
         }
 
-        .step-number {
-            width: 44px;
-            height: 44px;
-            background: transparent;
-            border-radius: 6px;
-            border: 1px solid var(--accent-primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            margin: 0 auto 1rem;
-            font-size: 1.2rem;
-            font-weight: 700;
-            color: var(--accent-primary);
-        }
-
-        .step-title {
-            font-weight: 600;
-            margin-bottom: 0.5rem;
-        }
-
-        .step-desc {
-            color: var(--text-secondary);
-            font-size: 0.95rem;
+        .password-field input:focus {
+            outline: none;
         }
 
         /* Responsive */
         @media (max-width: 768px) {
             .container {
-                padding: 1rem;
-            }
-
-            h1 {
-                font-size: 1.8rem;
+                padding: 16px 12px;
             }
 
             .mode-tabs {
@@ -941,7 +808,9 @@
                 justify-content: center;
             }
 
-            .comparison-view {
+            .comparison-view,
+            .steps,
+            .info-list {
                 grid-template-columns: 1fr;
             }
 
@@ -952,532 +821,6 @@
             .password-input-group {
                 flex-direction: column;
             }
-        }
-
-        /* Binary Visualization */
-        .binary-viz {
-            margin-top: 1rem;
-            padding: 1rem;
-            background: var(--bg-primary);
-            border-radius: 10px;
-            font-family: 'JetBrains Mono', monospace;
-            font-size: 0.8rem;
-            overflow-x: auto;
-            display: none;
-        }
-
-        .binary-viz.visible {
-            display: block;
-        }
-
-        .binary-bit {
-            display: inline-block;
-            padding: 2px 4px;
-            margin: 1px;
-            border-radius: 3px;
-        }
-
-        .binary-bit.zero {
-            background: rgba(224, 108, 117, 0.2);
-            color: var(--error);
-        }
-
-        .binary-bit.one {
-            background: rgba(59, 130, 196, 0.2);
-            color: var(--success);
-        }
-
-        /* Pixel Preview */
-        .pixel-preview {
-            display: grid;
-            grid-template-columns: repeat(10, 1fr);
-            gap: 2px;
-            margin-top: 1rem;
-            padding: 1rem;
-            background: var(--bg-primary);
-            border-radius: 10px;
-            display: none;
-        }
-
-        .pixel-preview.visible {
-            display: grid;
-        }
-
-        .pixel {
-            aspect-ratio: 1;
-            border-radius: 2px;
-            position: relative;
-        }
-
-        .pixel.modified::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            width: 4px;
-            height: 4px;
-            background: var(--accent-primary);
-            border-radius: 50%;
-            transform: translate(-50%, -50%);
-        }
-
-        /* Footer */
-        footer {
-            text-align: center;
-            padding: 2rem;
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        footer a {
-            color: var(--accent-primary);
-            text-decoration: none;
-        }
-    
-
-        /* Minimal light interface override */
-        :root {
-            --bg-primary: #f7f8f8;
-            --bg-secondary: #f0f2f2;
-            --bg-tertiary: #e7ebeb;
-            --bg-card: rgba(255, 255, 255, 0.9);
-            --bg-input: #eef0f1;
-            --text-primary: #111416;
-            --text-secondary: #4f5b61;
-            --text-muted: #7b878c;
-            --accent: #1769aa;
-            --accent-primary: #1769aa;
-            --accent-secondary: #0d4f86;
-            --accent-light: #3b82c4;
-            --accent-glow: rgba(23, 105, 170, 0.08);
-            --success: #1769aa;
-            --warning: #9a6700;
-            --danger: #b42318;
-            --error: #b42318;
-            --border: #d9dedf;
-            --border-color: #d9dedf;
-            --border-hover: #b8c2c6;
-            --shadow: 0 1px 2px rgba(17, 20, 22, 0.06);
-            --shadow-card: 0 1px 2px rgba(17, 20, 22, 0.06);
-            --gradient-accent: none;
-        }
-
-        body {
-            background: var(--bg-primary) !important;
-            color: var(--text-primary);
-            line-height: 1.5;
-        }
-
-        body::before, .logo-icon, .upload-icon, .drop-overlay-icon, .icon:empty, .card-header-icon, .result-icon {
-            display: none !important;
-        }
-
-        .container {
-            max-width: 1350px;
-            padding: 28px 18px;
-        }
-
-        header {
-            text-align: left;
-            margin-bottom: 22px;
-            padding-top: 0;
-        }
-
-        h1, .logo h1 {
-            color: var(--text-primary) !important;
-            background: none !important;
-            -webkit-text-fill-color: currentColor !important;
-            font-size: clamp(1.45rem, 3vw, 2.05rem) !important;
-            font-weight: 600 !important;
-            letter-spacing: 0 !important;
-            text-shadow: none !important;
-        }
-
-        .subtitle, .logo span {
-            color: var(--text-secondary) !important;
-            font-size: 0.86rem !important;
-            max-width: 620px;
-            margin-left: 0;
-        }
-
-        .card, .panel, .section, .input-panel, .output-panel, .preview-panel,
-        .control-panel, .controls-panel, .options-panel, .settings-panel,
-        .editor-panel, .preview-section, .tool-panel, .qr-card,
-        .generator-card, .scanner-card, .info-section, .stats-panel,
-        .practice-area, .performance-chart, .tips-section, .stat-item,
-        .drop-zone, .upload-zone, .batch-item, .history-item {
-            background: var(--bg-card) !important;
-            border: 1px solid var(--border-color, var(--border)) !important;
-            border-radius: 10px !important;
-            box-shadow: 0 1px 2px rgba(17, 20, 22, 0.06) !important;
-        }
-
-        .card-header, .panel-header, .section-header, .preview-header {
-            padding: 13px 16px !important;
-            border-bottom: 1px solid var(--border-color, var(--border)) !important;
-        }
-
-        .card-body, .panel-body, .section-body, .controls-panel, .preview-section {
-            padding: 16px !important;
-        }
-
-        button, .btn, .button, .tab, .data-type, .preview-tab,
-        .share-btn, .reset-stats-btn, .retry-btn, .reserve-btn,
-        .download-btn, .action-btn, .copy-btn, .panel-btn {
-            border-radius: 8px !important;
-            box-shadow: none !important;
-            background-image: none !important;
-            transform: none !important;
-            transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease !important;
-        }
-
-        .btn-accent, .btn-primary, .btn-success,
-        .tab.active, .data-type.active, .preview-tab.active,
-        .reserve-btn:not(:disabled), .download-btn, .action-btn.primary {
-            background: var(--accent-primary, var(--accent)) !important;
-            border-color: var(--accent-primary, var(--accent)) !important;
-            color: #fff !important;
-        }
-
-        input, textarea, select, .editor, .preview, .output,
-        .input-area, .output-area, .format-select {
-            background: var(--bg-input, var(--bg-secondary)) !important;
-            color: var(--text-primary) !important;
-            border: 1px solid var(--border-color, var(--border)) !important;
-            border-radius: 8px !important;
-        }
-
-        input[type="range"] {
-            accent-color: var(--accent-primary, var(--accent));
-        }
-
-        .drop-zone, .upload-zone {
-            padding: 42px 22px !important;
-            border-style: dashed !important;
-        }
-
-        .section-title, .panel-title, .card-title, .controls-title, h2, h3 {
-            color: var(--text-primary) !important;
-            letter-spacing: 0 !important;
-        }
-
-        footer {
-            color: var(--text-muted) !important;
-            padding: 22px !important;
-            font-size: 0.78rem !important;
-        }
-
-        /* Sharp monochrome interface */
-        :root {
-            --bg-primary: #ffffff;
-            --bg-secondary: #ffffff;
-            --bg-tertiary: #f3f5f5;
-            --bg-card: #ffffff;
-            --bg-input: #f3f5f5;
-            --text-primary: #111516;
-            --text-secondary: #4b5659;
-            --text-muted: #778285;
-            --accent: #1769aa;
-            --accent-primary: #1769aa;
-            --accent-secondary: #0d4f86;
-            --accent-glow: rgba(23, 105, 170, 0.12);
-            --success: #1769aa;
-            --warning: #9a5b00;
-            --error: #b42318;
-            --border: #c8d0d1;
-            --border-color: #c8d0d1;
-            --border-hover: #1769aa;
-        }
-
-        *, *::before, *::after {
-            border-radius: 0 !important;
-        }
-
-        body {
-            background: #ffffff !important;
-            color: var(--text-primary) !important;
-        }
-
-        body::before {
-            display: none !important;
-        }
-
-        .container {
-            padding-top: 34px;
-        }
-
-        .mode-tab,
-        .small-btn,
-        .btn-generate,
-        .btn,
-        .chip {
-            border-width: 1px !important;
-        }
-
-        .mode-tab:hover,
-        .small-btn:hover,
-        .btn-generate:hover,
-        .btn-secondary:hover,
-        .upload-zone:hover,
-        .upload-zone.dragover,
-        input:focus,
-        textarea:focus {
-            border-color: var(--accent-primary) !important;
-        }
-
-        .mode-tab.active,
-        .chip.active,
-        .btn-primary {
-            background: var(--accent-primary) !important;
-            border-color: var(--accent-primary) !important;
-            color: #ffffff !important;
-        }
-
-        .upload-zone {
-            border-style: dashed !important;
-            background: #ffffff !important;
-        }
-
-        .card,
-        .history-panel,
-        .how-it-works,
-        .info-panel,
-        .settings-section,
-        .toast {
-            box-shadow: 3px 3px 0 rgba(17, 21, 22, 0.08) !important;
-        }
-
-        .card-title,
-        .result-title,
-        .info-panel-title,
-        h1,
-        h2,
-        h3 {
-            letter-spacing: -0.02em !important;
-        }
-
-        .loading-spinner {
-            border-radius: 0 !important;
-            animation: spin 1s steps(8, end) infinite;
-        }
-
-        /* Enforce the minimal sharp system on every rendered component. */
-        html,
-        body,
-        body *,
-        body *::before,
-        body *::after {
-            border-radius: 0 !important;
-            box-shadow: none !important;
-        }
-
-        .card,
-        .mode-tab,
-        .mode-tab.active,
-        .upload-zone,
-        .image-info,
-        .file-item,
-        .settings-section,
-        .chip,
-        .small-btn,
-        .status-box,
-        .history-panel,
-        .history-item,
-        .badge,
-        textarea,
-        input,
-        select,
-        .password-field input,
-        .btn-generate,
-        .btn,
-        .btn-primary,
-        .btn-secondary,
-        .comparison-item img,
-        .decoded-text,
-        .info-panel,
-        .how-it-works,
-        .binary-viz,
-        .pixel-preview,
-        .toast,
-        .loading-progress,
-        .loading-spinner,
-        .step-number {
-            border-radius: 0 !important;
-            box-shadow: none !important;
-        }
-
-        .how-it-works {
-            margin-top: 1.25rem;
-            padding: 1rem 1.25rem;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-        }
-
-        .how-it-works h2 {
-            text-align: left;
-            margin-bottom: 0.65rem;
-            font-size: 1rem;
-        }
-
-        .how-it-works .steps {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.35rem 1.5rem;
-            margin: 0;
-        }
-
-        .how-it-works .step {
-            display: list-item;
-            list-style: disc;
-            margin-left: 1rem;
-            padding: 0;
-            text-align: left;
-            color: var(--text-secondary);
-            font-size: 0.82rem;
-            line-height: 1.45;
-        }
-
-        .how-it-works .step::marker {
-            color: var(--accent-primary);
-        }
-
-        .how-it-works .step-number {
-            display: none;
-        }
-
-        .how-it-works .step-title {
-            display: inline;
-            margin: 0;
-            color: var(--text-primary);
-            font-weight: 600;
-        }
-
-        .how-it-works .step-desc {
-            display: inline;
-            color: var(--text-secondary);
-            font-size: inherit;
-        }
-
-        .info-panel {
-            margin-top: 1.25rem;
-            padding: 1rem 1.25rem;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-        }
-
-        .info-panel-title {
-            margin-bottom: 0.65rem;
-            font-size: 1rem;
-        }
-
-        .info-panel .info-list {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.35rem 1.5rem;
-        }
-
-        .info-panel .info-list li {
-            display: list-item;
-            list-style: disc;
-            margin-left: 1rem;
-            padding: 0;
-            font-size: 0.82rem;
-            line-height: 1.45;
-        }
-
-        .info-panel .info-list li::before {
-            display: none;
-        }
-
-        .info-panel .info-list li::marker {
-            color: var(--accent-primary);
-        }
-
-        @media (max-width: 768px) {
-            .how-it-works .steps,
-            .info-panel .info-list {
-                grid-template-columns: 1fr;
-            }
-        }
-
-
-        /* Browser-like styling with subtle contrast between existing sections. */
-        :root {
-            --bg-primary: #f5f5f5;
-            --bg-secondary: #f6f6f6;
-            --bg-tertiary: #f3f3f3;
-            --bg-card: white;
-            --bg-input: white;
-            --text-primary: black;
-            --text-secondary: #333;
-            --text-muted: #555;
-            --accent-primary: #555;
-            --accent-secondary: #333;
-            --accent-glow: #eee;
-            --success: #315d35;
-            --warning: #765000;
-            --error: #b00000;
-            --border: #aaa;
-            --border-color: #aaa;
-            --border-hover: #777;
-            --gradient-1: none;
-            --gradient-2: none;
-            --gradient-3: none;
-        }
-        body {
-            background: var(--bg-primary) !important;
-            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-        }
-        button, .btn, .mode-tab, .chip, .small-btn, .btn-generate,
-        .mode-tab.active, .chip.active, .btn-primary {
-            appearance: auto;
-            background: buttonface !important;
-            color: buttontext !important;
-            border: 2px outset buttonborder !important;
-            box-shadow: none !important;
-        }
-        .mode-tab.active, .chip.active { border-style: inset !important; }
-        button:disabled { color: GrayText !important; opacity: 1; }
-        .upload-zone { background: #f8f8f8 !important; }
-        .upload-zone:hover, .upload-zone.dragover { background: #eee !important; }
-        input, textarea, select { background: white !important; color: black !important; }
-        input[type="checkbox"], input[type="radio"] { accent-color: auto; }
-        footer a { color: #0000ee; text-decoration: underline; }
-        button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible {
-            outline: auto;
-            outline-offset: 2px;
-        }
-
-        /* Compact proportions while keeping the same two-column workflow. */
-        body { font-size: 14px; }
-        .container { max-width: 1100px; padding: 20px 18px; }
-        header { margin-bottom: 16px; }
-        .logo { margin-bottom: 0.35rem; }
-        h1, .logo h1 { font-size: 1.5rem !important; }
-        .mode-tabs { gap: 0.5rem; margin-bottom: 1rem; }
-        .mode-tab { padding: 0.45rem 0.9rem; font-size: 0.9rem; }
-        .main-content { gap: 1rem; }
-        .card { padding: 1rem; }
-        .card-title { font-size: 1rem; margin-bottom: 0.85rem; gap: 0.5rem; }
-        .card-title .icon { width: 24px; height: 24px; }
-        .upload-zone { padding: 26px 16px !important; }
-        .upload-zone.has-image { padding: 12px !important; }
-        .upload-text { font-size: 0.9rem; }
-        .upload-hint { font-size: 0.8rem; margin-top: 0.3rem; }
-        .image-info, .settings-section { margin-top: 0.9rem; padding: 0.75rem; }
-        .settings-section h3 { font-size: 0.9rem; margin-bottom: 0.5rem; }
-        .settings-grid, .option-group { gap: 0.5rem; }
-        .text-input-wrapper, .password-wrapper { margin-top: 1rem; }
-        .text-input-wrapper label, .password-wrapper label { margin-bottom: 0.4rem; }
-        textarea { min-height: 110px; padding: 0.65rem; font-size: 0.9rem; }
-        .password-field input { padding: 0.65rem 3.5rem 0.65rem 0.7rem; font-size: 0.9rem; }
-        .btn-generate, .btn { padding: 0.55rem 0.85rem; font-size: 0.9rem; }
-        .chip, .small-btn { padding: 0.3rem 0.55rem; font-size: 0.8rem; }
-        .action-buttons { margin-top: 1rem; gap: 0.6rem; }
-        .history-panel { margin-top: 1rem; padding: 1rem; }
-        footer { padding: 16px !important; }
-        @media (max-width: 768px) {
-            .container { padding: 16px 12px; }
         }
     </style>
 </head>
@@ -1490,28 +833,25 @@
         </div>
     </div>
 
-    <div class="toast-container" id="toastContainer"></div>
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
 
     <canvas id="canvas"></canvas>
 
     <div class="container">
         <header>
             <div class="logo">
-                <div class="logo-icon">>_</div>
                 <h1>스테가노그래피 콘솔</h1>
             </div>
             <p class="subtitle">
-                로컬에서만 동작하는 개인 금고입니다. 이미지를 통해 암호화된 메시지를 숨기고 꺼내세요.
+                이미지와 메시지는 브라우저 안에서만 처리되며 서버로 전송되지 않습니다. 이미지를 통해 암호화된 메시지를 숨기고 꺼내세요.
             </p>
         </header>
 
         <div class="mode-tabs" role="tablist" aria-label="모드 선택">
-            <button class="mode-tab active" data-mode="encode" role="tab" aria-selected="true" tabindex="0">
-                <span class="icon"></span>
+            <button class="mode-tab active" id="encodeTab" data-mode="encode" role="tab" aria-selected="true" aria-controls="encodePanel" tabindex="0">
                 <span>메시지 숨기기</span>
             </button>
-            <button class="mode-tab" data-mode="decode" role="tab" aria-selected="false" tabindex="-1">
-                <span class="icon"></span>
+            <button class="mode-tab" id="decodeTab" data-mode="decode" role="tab" aria-selected="false" aria-controls="decodePanel" tabindex="-1">
                 <span>메시지 추출</span>
             </button>
         </div>
@@ -1520,14 +860,12 @@
             <!-- Left Panel: Image Upload -->
             <div class="card">
                 <div class="card-title">
-                    <span class="icon"></span>
                     이미지 선택
                 </div>
 
                 <div class="upload-zone" id="uploadZone" tabindex="0" role="button" aria-label="이미지 업로드">
                     <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp" multiple>
                     <div class="upload-content">
-                        <div class="upload-icon"></div>
                         <div class="upload-text">
                             <strong>클릭</strong>하거나 이미지를 <strong>드래그</strong>하세요
                         </div>
@@ -1572,38 +910,34 @@
                     <h3>스테가노 설정</h3>
                     <div class="settings-grid">
                         <div>
-                            <div class="helper-text">비트 깊이</div>
-                            <div class="option-group" id="bitDepthGroup">
-                                <button class="chip active" data-bits="1">1-LSB</button>
-                                <button class="chip" data-bits="2">2-LSB</button>
+                            <div class="helper-text" id="bitDepthLabel">비트 깊이</div>
+                            <div class="option-group" id="bitDepthGroup" role="group" aria-labelledby="bitDepthLabel">
+                                <button class="chip active" data-bits="1" aria-pressed="true">1-LSB</button>
+                                <button class="chip" data-bits="2" aria-pressed="false">2-LSB</button>
                             </div>
                         </div>
                         <div>
-                            <div class="helper-text">채널 선택</div>
-                            <div class="option-group" id="channelGroup">
-                                <button class="chip active" data-channel="r">R</button>
-                                <button class="chip active" data-channel="g">G</button>
-                                <button class="chip active" data-channel="b">B</button>
+                            <div class="helper-text" id="channelLabel">채널 선택</div>
+                            <div class="option-group" id="channelGroup" role="group" aria-labelledby="channelLabel">
+                                <button class="chip active" data-channel="r" aria-pressed="true">R</button>
+                                <button class="chip active" data-channel="g" aria-pressed="true">G</button>
+                                <button class="chip active" data-channel="b" aria-pressed="true">B</button>
                             </div>
                         </div>
                         <div>
                             <div class="helper-text">삽입 순서</div>
                             <div class="toggle-row">
-                                <span>픽셀 랜덤화</span>
+                                <label for="randomizeToggle">픽셀 랜덤화</label>
                                 <input type="checkbox" id="randomizeToggle">
                             </div>
-                            <input class="seed-input" id="randomSeed" placeholder="시드 입력 (랜덤화 사용 시)" style="margin-top: 0.5rem; width: 100%; padding: 0.6rem; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text-primary);">
+                            <input class="seed-input" id="randomSeed" placeholder="시드 입력 (랜덤화 사용 시)" aria-label="랜덤화 시드">
                         </div>
                         <div>
                             <div class="toggle-row">
-                                <span>Web Worker 사용</span>
+                                <label for="workerToggle">Web Worker 사용</label>
                                 <input type="checkbox" id="workerToggle" checked>
                             </div>
-                            <div class="toggle-row" style="margin-top: 0.5rem;">
-                                <span>출력 메타데이터 제거</span>
-                                <input type="checkbox" id="stripMetadataToggle" checked>
-                            </div>
-                            <div class="helper-text">Canvas 저장은 기본적으로 메타데이터가 제거됩니다.</div>
+                            <div class="helper-text">출력 PNG는 Canvas로 다시 저장되므로 EXIF 등 메타데이터가 포함되지 않습니다. 투명·반투명 픽셀에는 데이터를 넣지 않습니다.</div>
                         </div>
                     </div>
                 </div>
@@ -1611,9 +945,8 @@
 
             <!-- Right Panel: Text & Password -->
             <div class="card">
-                <div id="encodePanel">
+                <div id="encodePanel" role="tabpanel" aria-labelledby="encodeTab">
                     <div class="card-title">
-                        <span class="icon"></span>
                         숨길 메시지
                     </div>
 
@@ -1621,14 +954,14 @@
                         <label for="secretText">비밀 메시지 입력</label>
                         <textarea
                             id="secretText"
-                            placeholder="여기에 숨기고 싶은 메시지를 입력하세요...&#10;&#10;이 메시지는 AES-256으로 암호화된 후 이미지 픽셀에 숨겨집니다."
+                            placeholder="여기에 숨기고 싶은 메시지를 입력하세요...&#10;&#10;키를 입력하면 AES-256-GCM으로 암호화된 후 이미지 픽셀에 숨겨집니다."
                         ></textarea>
-                        <div class="char-count" id="charCount">0 / <span id="maxChars">0</span> 문자</div>
-                        <div class="helper-text" id="byteCount">텍스트 크기: 0 B · 예상 암호문: -</div>
+                        <div class="char-count" id="charCount"><span id="usedBytes">0</span> / <span id="maxBytes">0</span> 바이트</div>
+                        <div class="helper-text" id="byteCount">메시지: 0 B (UTF-8) · 저장될 데이터: -</div>
                     </div>
 
                     <div class="password-wrapper">
-                        <label>암호화 키 (비밀번호)</label>
+                        <label for="encodePassword">암호화 키 (비밀번호, 비우면 암호화하지 않음)</label>
                         <div class="password-input-group">
                             <div class="password-field">
                                 <input type="password" id="encodePassword" placeholder="암호화에 사용할 키 입력...">
@@ -1660,14 +993,13 @@
                     </div>
                 </div>
 
-                <div id="decodePanel" style="display: none;">
+                <div id="decodePanel" role="tabpanel" aria-labelledby="decodeTab" style="display: none;">
                     <div class="card-title">
-                        <span class="icon"></span>
                         메시지 추출
                     </div>
 
                     <div class="password-wrapper">
-                        <label>복호화 키 (비밀번호)</label>
+                        <label for="decodePassword">복호화 키 (비밀번호)</label>
                         <div class="password-input-group">
                             <div class="password-field">
                                 <input type="password" id="decodePassword" placeholder="암호화 시 사용한 키 입력...">
@@ -1730,7 +1062,7 @@
                         <div class="helper-text">이미지와 키를 따로 공유해 실수를 줄이세요.</div>
                         <div class="inline-actions">
                             <button class="small-btn" id="copyShareKeyBtn">키만 복사</button>
-                            <button class="small-btn" id="copySharePackBtn">공유 텍스트 복사</button>
+                            <button class="small-btn" id="copySharePackBtn">공유 텍스트 복사 (키 제외)</button>
                             <button class="small-btn" id="checksumBtn">SHA-256 생성</button>
                         </div>
                         <div class="helper-text" id="checksumText">체크섬: -</div>
@@ -1741,10 +1073,9 @@
 
         <div class="history-panel" id="historyPanel">
             <div class="card-title">
-                <span class="icon"></span>
                 최근 작업 기록
             </div>
-            <div class="helper-text">최근 10개 작업만 브라우저에 저장됩니다.</div>
+            <div class="helper-text">최근 10개 작업의 파일명·해상도·설정만 이 브라우저(localStorage)에 저장됩니다. 메시지와 키는 저장하지 않습니다.</div>
             <div class="history-list" id="historyList"></div>
             <div class="inline-actions">
                 <button class="small-btn" id="clearHistoryBtn">기록 지우기</button>
@@ -1758,8 +1089,9 @@
             </div>
             <ul class="info-list">
                 <li>모든 암호화 및 스테가노그래피 처리는 브라우저 내에서 이루어집니다</li>
-                <li>이미지나 메시지가 서버로 전송되지 않아 완벽한 프라이버시를 보장합니다</li>
-                <li>AES-256 암호화로 메시지를 보호하며, 올바른 키 없이는 복호화가 불가능합니다</li>
+                <li>이미지와 메시지는 서버로 전송되지 않습니다 (이전 버전 이미지를 복호화할 때만 CDN에서 CryptoJS 라이브러리를 내려받습니다)</li>
+                <li>키를 입력하면 PBKDF2-SHA256(600,000회)으로 키를 파생하고 AES-256-GCM으로 메시지와 설정을 함께 암호화합니다</li>
+                <li>LSB 방식은 통계 분석으로 숨김 여부가 드러날 수 있으므로, 내용 보호는 암호화 키의 강도에 달려 있습니다</li>
                 <li>PNG 포맷은 무손실 압축이므로 데이터가 손상되지 않습니다</li>
                 <li>JPEG로 업로드하면 자동으로 PNG로 변환되어 저장됩니다</li>
             </ul>
@@ -1771,7 +1103,7 @@
             <div class="steps">
                 <div class="step">
                     <div class="step-title">메시지 암호화</div>
-                    <div class="step-desc">AES-256으로 메시지를 보호합니다.</div>
+                    <div class="step-desc">키가 있으면 AES-256-GCM으로 메시지를 보호합니다.</div>
                 </div>
                 <div class="step">
                     <div class="step-title">이진 변환</div>
@@ -1779,17 +1111,17 @@
                 </div>
                 <div class="step">
                     <div class="step-title">LSB 삽입</div>
-                    <div class="step-desc">픽셀의 최하위 비트에 숨깁니다.</div>
+                    <div class="step-desc">불투명 픽셀의 최하위 비트에 숨깁니다.</div>
                 </div>
                 <div class="step">
                     <div class="step-title">PNG 저장</div>
-                    <div class="step-desc">무손실 PNG로 저장합니다.</div>
+                    <div class="step-desc">무손실 PNG로 저장하고 다시 읽어 검증합니다.</div>
                 </div>
             </div>
         </div>
 
         <footer>
-            <a href="https://github.com/answndud/Steganography" target="_blank">GitHub에서 보기</a>
+            <a href="https://github.com/answndud/Steganography" target="_blank" rel="noopener">GitHub에서 보기</a>
         </footer>
     </div>
 
@@ -1802,16 +1134,36 @@
         const DELIMITER = '###STEGO_END###';
         const HEADER_LENGTH = 32; // bits for storing data length
         const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
-        const STEGO_MAGIC = 'STEGO1';
         const HISTORY_KEY = 'stego-history';
+        const OUTPUT_FILE_NAME = 'stego_secret.png';
+
+        // Payload formats
+        // v2 (current): "STEGO2|E|" + base64(salt16 | iv12 | AES-GCM(ciphertext + tag)) when a key is set,
+        //               "STEGO2|P|" + JSON when no key is set.
+        // v1 (legacy):  "STEGO1|{json}|" + CryptoJS.AES ciphertext, or a bare CryptoJS ciphertext ("U2FsdGVkX1...").
+        const PAYLOAD_PREFIX_ENCRYPTED = 'STEGO2|E|';
+        const PAYLOAD_PREFIX_PLAIN = 'STEGO2|P|';
+        const LEGACY_MAGIC = 'STEGO1|';
+        const LEGACY_CIPHER_PREFIX = 'U2FsdGVkX1';
+        const PBKDF2_ITERATIONS = 600000;
+        const SALT_BYTES = 16;
+        const IV_BYTES = 12;
+        const GCM_TAG_BYTES = 16;
+        const CRYPTOJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js';
+        const CRYPTOJS_SRI = 'sha512-a+SUDuwNzXDvz4XrIcXHuCf089/iJAoN4lmrXJg18XnduKK6YlDHNRalv4yd1N40OKI80tFidF+rqTFKGPoWFQ==';
 
         // State
         let currentImage = null;
+        let currentFile = null;
         let originalImageData = null;
-        let encodedImageDataURL = null;
+        let opaquePixelCount = 0;
+        let encodedBlob = null;
+        let encodedBlobURL = null;
+        let lastEncodeInfo = null;
         let currentMode = 'encode';
         let selectedFiles = [];
         let stegoWorker = null;
+        let loadToken = 0;
 
         // DOM Elements
         const canvas = document.getElementById('canvas');
@@ -1825,10 +1177,15 @@
         const metadataInfo = document.getElementById('metadataInfo');
         const secretText = document.getElementById('secretText');
         const charCount = document.getElementById('charCount');
-        const maxCharsSpan = document.getElementById('maxChars');
+        const usedBytesSpan = document.getElementById('usedBytes');
+        const maxBytesSpan = document.getElementById('maxBytes');
         const byteCount = document.getElementById('byteCount');
+        const capacityText = document.getElementById('capacity');
+        const capacityFill = document.getElementById('capacityFill');
         const encodePassword = document.getElementById('encodePassword');
         const decodePassword = document.getElementById('decodePassword');
+        const toggleEncodePassword = document.getElementById('toggleEncodePassword');
+        const toggleDecodePassword = document.getElementById('toggleDecodePassword');
         const encodeBtn = document.getElementById('encodeBtn');
         const decodeBtn = document.getElementById('decodeBtn');
         const verifyBtn = document.getElementById('verifyBtn');
@@ -1836,6 +1193,7 @@
         const downloadBtn = document.getElementById('downloadBtn');
         const encodeResult = document.getElementById('encodeResult');
         const decodeResult = document.getElementById('decodeResult');
+        const decodedText = document.getElementById('decodedText');
         const loadingOverlay = document.getElementById('loadingOverlay');
         const loadingText = document.getElementById('loadingText');
         const loadingProgress = document.getElementById('loadingProgress');
@@ -1844,7 +1202,6 @@
         const randomizeToggle = document.getElementById('randomizeToggle');
         const randomSeed = document.getElementById('randomSeed');
         const workerToggle = document.getElementById('workerToggle');
-        const stripMetadataToggle = document.getElementById('stripMetadataToggle');
         const copyKeyBtn = document.getElementById('copyKeyBtn');
         const exportKeyBtn = document.getElementById('exportKeyBtn');
         const importKeyBtn = document.getElementById('importKeyBtn');
@@ -1859,27 +1216,41 @@
         const clearHistoryBtn = document.getElementById('clearHistoryBtn');
 
         // ============================================
-        // Mode Switching
+        // Mode Switching (tabs with roving tabindex)
         // ============================================
-        document.querySelectorAll('.mode-tab').forEach(tab => {
-            tab.addEventListener('click', () => {
-                document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
-                tab.classList.add('active');
-                currentMode = tab.dataset.mode;
+        const modeTabs = Array.from(document.querySelectorAll('.mode-tab'));
 
-                document.querySelectorAll('.mode-tab').forEach(t => {
-                    const isActive = t === tab;
-                    t.setAttribute('aria-selected', isActive ? 'true' : 'false');
-                    t.tabIndex = isActive ? 0 : -1;
-                });
-
-                document.getElementById('encodePanel').style.display = currentMode === 'encode' ? 'block' : 'none';
-                document.getElementById('decodePanel').style.display = currentMode === 'decode' ? 'block' : 'none';
-                encodeResult.classList.remove('visible');
-                decodeResult.classList.remove('visible');
-
-                updateButtonState();
+        function activateTab(tab) {
+            currentMode = tab.dataset.mode;
+            modeTabs.forEach(t => {
+                const isActive = t === tab;
+                t.classList.toggle('active', isActive);
+                t.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                t.tabIndex = isActive ? 0 : -1;
             });
+
+            document.getElementById('encodePanel').style.display = currentMode === 'encode' ? 'block' : 'none';
+            document.getElementById('decodePanel').style.display = currentMode === 'decode' ? 'block' : 'none';
+            encodeResult.classList.remove('visible');
+            decodeResult.classList.remove('visible');
+
+            updateButtonState();
+        }
+
+        modeTabs.forEach(tab => tab.addEventListener('click', () => activateTab(tab)));
+
+        document.querySelector('.mode-tabs').addEventListener('keydown', (e) => {
+            const index = modeTabs.indexOf(document.activeElement);
+            if (index === -1) return;
+            let next = null;
+            if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = modeTabs[(index + 1) % modeTabs.length];
+            if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = modeTabs[(index - 1 + modeTabs.length) % modeTabs.length];
+            if (e.key === 'Home') next = modeTabs[0];
+            if (e.key === 'End') next = modeTabs[modeTabs.length - 1];
+            if (!next) return;
+            e.preventDefault();
+            next.focus();
+            activateTab(next);
         });
 
         // ============================================
@@ -1893,6 +1264,10 @@
             }
         });
 
+        function hasDraggedFiles(e) {
+            return Array.from(e.dataTransfer?.types || []).includes('Files');
+        }
+
         uploadZone.addEventListener('dragover', (e) => {
             e.preventDefault();
             uploadZone.classList.add('dragover');
@@ -1902,25 +1277,36 @@
             uploadZone.classList.remove('dragover');
         });
 
-        uploadZone.addEventListener('drop', (e) => {
+        // Dropping a file anywhere on the page must not navigate away (and lose the typed message).
+        window.addEventListener('dragover', (e) => {
+            if (hasDraggedFiles(e)) e.preventDefault();
+        });
+
+        window.addEventListener('drop', (e) => {
+            if (!hasDraggedFiles(e)) return;
             e.preventDefault();
             uploadZone.classList.remove('dragover');
-            const files = Array.from(e.dataTransfer.files).filter(file => file.type.startsWith('image/'));
-            if (files.length > 0) {
-                addFiles(files);
-            }
+            handleIncomingFiles(e.dataTransfer.files);
         });
 
         imageInput.addEventListener('change', (e) => {
-            const files = Array.from(e.target.files || []).filter(file => file.type.startsWith('image/'));
-            if (files.length > 0) {
-                addFiles(files);
-            }
+            handleIncomingFiles(e.target.files);
+            imageInput.value = '';
         });
 
         clearImageBtn.addEventListener('click', () => {
             clearImage();
         });
+
+        function handleIncomingFiles(rawFiles) {
+            const all = Array.from(rawFiles || []);
+            const files = all.filter(file => file.type.startsWith('image/'));
+            if (files.length === 0) {
+                if (all.length > 0) showToast('이미지 파일만 불러올 수 있습니다.', 'warning');
+                return;
+            }
+            addFiles(files);
+        }
 
         function addFiles(files) {
             const unique = files.filter(file => {
@@ -1938,11 +1324,17 @@
 
             selectedFiles = selectedFiles.concat(unique).slice(0, 10);
             renderFileList();
-            loadFile(selectedFiles[0]);
+            const firstNew = unique.find(file => selectedFiles.includes(file));
+            if (firstNew) {
+                loadFile(firstNew);
+            }
+            if (unique.some(file => !selectedFiles.includes(file))) {
+                showToast('파일은 최대 10개까지 추가할 수 있습니다.', 'warning');
+            }
         }
 
         function renderFileList() {
-            fileList.innerHTML = '';
+            fileList.textContent = '';
             if (selectedFiles.length === 0) {
                 fileList.classList.remove('visible');
                 return;
@@ -1951,13 +1343,18 @@
             selectedFiles.forEach((file, index) => {
                 const item = document.createElement('div');
                 item.className = 'file-item';
-                item.innerHTML = `
-                    <span>${file.name} · ${formatBytes(file.size)}</span>
-                    <div>
-                        <button data-action="load" data-index="${index}" title="불러오기">불러오기</button>
-                        <button data-action="remove" data-index="${index}" title="제거">제거</button>
-                    </div>
-                `;
+                const name = document.createElement('span');
+                name.textContent = `${file.name} · ${formatBytes(file.size)}`;
+                const actions = document.createElement('div');
+                for (const [action, label] of [['load', '불러오기'], ['remove', '제거']]) {
+                    const button = document.createElement('button');
+                    button.dataset.action = action;
+                    button.dataset.index = String(index);
+                    button.title = label;
+                    button.textContent = label;
+                    actions.appendChild(button);
+                }
+                item.append(name, actions);
                 fileList.appendChild(item);
             });
 
@@ -1974,12 +1371,12 @@
                 loadFile(selectedFiles[index]);
             }
             if (action === 'remove') {
-                selectedFiles.splice(index, 1);
+                const [removed] = selectedFiles.splice(index, 1);
                 renderFileList();
                 if (selectedFiles.length === 0) {
                     clearImage();
-                } else {
-                    loadFile(selectedFiles[0]);
+                } else if (removed === currentFile) {
+                    loadFile(selectedFiles[Math.min(index, selectedFiles.length - 1)]);
                 }
             }
         });
@@ -1991,39 +1388,61 @@
                 return;
             }
 
+            const token = ++loadToken;
             const reader = new FileReader();
+            reader.onerror = () => {
+                if (token !== loadToken) return;
+                showToast(`파일을 읽을 수 없습니다: ${file.name}`, 'error');
+            };
             reader.onload = (e) => {
                 const img = new Image();
                 img.onload = () => {
+                    if (token !== loadToken) return;
+                    try {
+                        canvas.width = img.naturalWidth;
+                        canvas.height = img.naturalHeight;
+                        ctx.clearRect(0, 0, canvas.width, canvas.height);
+                        ctx.drawImage(img, 0, 0);
+                        originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    } catch (error) {
+                        showToast(`이미지 픽셀을 읽을 수 없습니다 (너무 큰 이미지일 수 있음): ${file.name}`, 'error');
+                        return;
+                    }
                     currentImage = img;
+                    currentFile = file;
+                    opaquePixelCount = countOpaquePixels(originalImageData.data);
                     imagePreview.src = e.target.result;
                     uploadZone.classList.add('has-image');
                     clearImageBtn.style.display = 'block';
 
-                    // Update canvas
-                    canvas.width = img.width;
-                    canvas.height = img.height;
-                    ctx.drawImage(img, 0, 0);
-                    originalImageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-
-                    // Update image info
+                    resetEncodedOutput();
                     updateImageInfo(file, img);
-                    encodeResult.classList.remove('visible');
                     decodeResult.classList.remove('visible');
+                    decodedText.textContent = '';
                     verifyStatus.style.display = 'none';
 
                     updateButtonState();
+                };
+                img.onerror = () => {
+                    if (token !== loadToken) return;
+                    selectedFiles = selectedFiles.filter(f => f !== file);
+                    renderFileList();
+                    showToast(`이미지를 열 수 없습니다: ${file.name} (손상되었거나 HEIC 등 브라우저가 지원하지 않는 형식)`, 'error');
                 };
                 img.src = e.target.result;
             };
             reader.readAsDataURL(file);
         }
 
+        // Clears only the image and image-derived results. The message, keys and seed are kept.
         function clearImage() {
+            loadToken++;
             currentImage = null;
+            currentFile = null;
             originalImageData = null;
-            encodedImageDataURL = null;
-            imagePreview.src = '';
+            opaquePixelCount = 0;
+            resetEncodedOutput();
+            imagePreview.removeAttribute('src');
             uploadZone.classList.remove('has-image');
             clearImageBtn.style.display = 'none';
             imageInfo.classList.remove('visible');
@@ -2031,35 +1450,27 @@
             selectedFiles = [];
             renderFileList();
             verifyStatus.style.display = 'none';
-            document.getElementById('capacity').textContent = '-';
-            maxCharsSpan.textContent = '0';
-            document.getElementById('capacityFill').style.width = '0%';
-            byteCount.textContent = '텍스트 크기: 0 B · 예상 암호문: -';
-            encodeResult.classList.remove('visible');
             decodeResult.classList.remove('visible');
-            clearSensitiveData();
+            decodedText.textContent = '';
+            updateCapacityDisplay();
             updateButtonState();
         }
 
-        function clearSensitiveData() {
-            secretText.value = '';
-            encodePassword.value = '';
-            decodePassword.value = '';
-            randomSeed.value = '';
-            document.getElementById('decodedText').textContent = '';
+        function resetEncodedOutput() {
+            if (encodedBlobURL) URL.revokeObjectURL(encodedBlobURL);
+            encodedBlob = null;
+            encodedBlobURL = null;
+            lastEncodeInfo = null;
+            document.getElementById('originalCompare').removeAttribute('src');
+            document.getElementById('encodedCompare').removeAttribute('src');
             checksumText.textContent = '체크섬: -';
-            encodePassword.type = 'password';
-            decodePassword.type = 'password';
-            document.getElementById('toggleEncodePassword').textContent = '보기';
-            document.getElementById('toggleDecodePassword').textContent = '보기';
-            updatePasswordStrength('');
-            updateByteCount();
+            encodeResult.classList.remove('visible');
         }
 
         function updateImageInfo(file, img) {
             document.getElementById('fileName').textContent = file.name;
             document.getElementById('fileSize').textContent = formatBytes(file.size);
-            document.getElementById('resolution').textContent = `${img.width} × ${img.height}`;
+            document.getElementById('resolution').textContent = `${img.naturalWidth} × ${img.naturalHeight}`;
             metadataInfo.textContent = file.type === 'image/jpeg' ? 'JPEG는 EXIF 포함 가능' : 'PNG/WebP는 메타데이터 제한적';
 
             updateCapacityDisplay();
@@ -2074,55 +1485,68 @@
                 channels: activeChannels,
                 randomize: randomizeToggle.checked,
                 seed: randomSeed.value.trim(),
-                useWorker: workerToggle.checked,
-                stripMetadata: stripMetadataToggle.checked
+                useWorker: workerToggle.checked
             };
+        }
+
+        // Maximum payload string size (UTF-8 bytes) that fits after the 32-bit header and the delimiter.
+        function getMaxPayloadBytes(settings) {
+            if (!originalImageData) return 0;
+            const capacityBits = opaquePixelCount * settings.channels.length * settings.bitsPerChannel;
+            const delimiterBytes = new TextEncoder().encode(DELIMITER).length;
+            return Math.max(0, Math.floor((capacityBits - HEADER_LENGTH) / 8) - delimiterBytes);
         }
 
         function updateCapacityDisplay() {
-            if (!currentImage) return;
             const settings = getStegoSettings();
-            const capacity = calculateCapacity(currentImage.width, currentImage.height, settings);
-            const charsAvailable = Math.floor(capacity.bytesAvailable / 4);
-            document.getElementById('capacity').textContent = `~${formatBytes(capacity.bytesAvailable)} (약 ${charsAvailable.toLocaleString()}자)`;
-            maxCharsSpan.textContent = charsAvailable.toLocaleString();
-            updateByteCount();
-        }
-
-        function calculateCapacity(width, height, settings) {
-            const totalPixels = width * height;
-            const channelCount = Math.max(settings.channels.length, 1);
-            const bitsAvailable = Math.floor(totalPixels * channelCount * settings.bitsPerChannel * 0.7);
-            return {
-                bitsAvailable,
-                bytesAvailable: Math.floor(bitsAvailable / 8)
-            };
-        }
-
-        function updateByteCount() {
             const text = secretText.value;
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(text);
-            const estimated = estimateEncryptedSize(bytes.length);
-            byteCount.textContent = `텍스트 크기: ${formatBytes(bytes.length)} · 예상 암호문: ${estimated}`;
-        }
+            const hasPassword = encodePassword.value.length > 0;
+            const textBytes = new TextEncoder().encode(text).length;
+            const payloadBytes = text ? getPayloadByteLength(text, settings, hasPassword) : 0;
+            const maxBytes = getMaxPayloadBytes(settings);
 
-        function estimateEncryptedSize(plainBytes) {
-            if (plainBytes === 0) return '-';
-            const blockSize = 16;
-            const padded = Math.ceil(plainBytes / blockSize) * blockSize;
-            const base64Len = Math.ceil(padded / 3) * 4;
-            return `${formatBytes(base64Len)} (Base64)`;
+            usedBytesSpan.textContent = payloadBytes.toLocaleString();
+            maxBytesSpan.textContent = maxBytes.toLocaleString();
+            byteCount.textContent = `메시지: ${formatBytes(textBytes)} (UTF-8) · 저장될 데이터: ${text ? formatBytes(payloadBytes) : '-'}${text ? (hasPassword ? ' (암호화)' : ' (암호화 안 함)') : ''}`;
+
+            if (!originalImageData) {
+                capacityText.textContent = '-';
+                capacityFill.style.width = '0%';
+                charCount.classList.remove('warning', 'error');
+                return;
+            }
+
+            const totalPixels = originalImageData.width * originalImageData.height;
+            const opaqueNote = opaquePixelCount < totalPixels
+                ? ` · 불투명 픽셀 ${Math.floor((opaquePixelCount / totalPixels) * 100)}%만 사용`
+                : '';
+            capacityText.textContent = `${formatBytes(maxBytes)}${opaqueNote}`;
+
+            const percentage = maxBytes > 0 ? (payloadBytes / maxBytes) * 100 : (payloadBytes > 0 ? Infinity : 0);
+            capacityFill.style.width = `${Math.min(percentage, 100)}%`;
+            charCount.classList.remove('warning', 'error');
+            if (percentage > 100) {
+                charCount.classList.add('error');
+            } else if (percentage > 90) {
+                charCount.classList.add('warning');
+            }
         }
 
         // ============================================
         // Stego Settings Handling
         // ============================================
+        function syncChipState() {
+            document.querySelectorAll('.chip').forEach(chip => {
+                chip.setAttribute('aria-pressed', chip.classList.contains('active') ? 'true' : 'false');
+            });
+        }
+
         bitDepthGroup.addEventListener('click', (e) => {
             const button = e.target.closest('.chip');
             if (!button) return;
             bitDepthGroup.querySelectorAll('.chip').forEach(chip => chip.classList.remove('active'));
             button.classList.add('active');
+            syncChipState();
             updateCapacityDisplay();
         });
 
@@ -2134,10 +1558,11 @@
                 button.classList.add('active');
                 showToast('최소 1개 채널은 선택해야 합니다.', 'warning');
             }
+            syncChipState();
             updateCapacityDisplay();
         });
 
-        [randomizeToggle, randomSeed, workerToggle, stripMetadataToggle].forEach(el => {
+        [randomizeToggle, randomSeed, workerToggle].forEach(el => {
             el.addEventListener('input', () => {
                 updateCapacityDisplay();
                 updateRandomSeedState();
@@ -2154,6 +1579,22 @@
             randomSeed.style.opacity = enabled ? '1' : '0.6';
         }
 
+        // Applies detected/stored settings to the UI. Returns true when something changed.
+        function applySettingsToUI(settings) {
+            const before = settingsSummary(getStegoSettings());
+            bitDepthGroup.querySelectorAll('.chip').forEach(chip => {
+                chip.classList.toggle('active', chip.dataset.bits === String(settings.bitsPerChannel));
+            });
+            channelGroup.querySelectorAll('.chip').forEach(chip => {
+                chip.classList.toggle('active', settings.channels.includes(chip.dataset.channel));
+            });
+            randomizeToggle.checked = !!settings.randomize;
+            syncChipState();
+            updateRandomSeedState();
+            updateCapacityDisplay();
+            return before !== settingsSummary(getStegoSettings());
+        }
+
         function formatBytes(bytes) {
             if (bytes < 1024) return bytes + ' B';
             if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
@@ -2164,54 +1605,44 @@
         // Text Input Handling
         // ============================================
         secretText.addEventListener('input', () => {
-            const length = secretText.value.length;
-            const max = parseInt(maxCharsSpan.textContent.replace(/,/g, '')) || 0;
-
-            charCount.textContent = `${length.toLocaleString()} / ${maxCharsSpan.textContent} 문자`;
-            updateByteCount();
-
-            if (max > 0) {
-                const percentage = (length / max) * 100;
-                document.getElementById('capacityFill').style.width = `${Math.min(percentage, 100)}%`;
-
-                charCount.classList.remove('warning', 'error');
-                if (percentage > 90) {
-                    charCount.classList.add('error');
-                } else if (percentage > 70) {
-                    charCount.classList.add('warning');
-                }
-            }
-
+            updateCapacityDisplay();
             updateButtonState();
         });
 
         // ============================================
         // Password Handling
         // ============================================
-        document.getElementById('toggleEncodePassword').addEventListener('click', () => {
-            togglePasswordVisibility(encodePassword, document.getElementById('toggleEncodePassword'));
+        toggleEncodePassword.addEventListener('click', () => {
+            setPasswordVisible(encodePassword, toggleEncodePassword, encodePassword.type === 'password');
         });
 
-        document.getElementById('toggleDecodePassword').addEventListener('click', () => {
-            togglePasswordVisibility(decodePassword, document.getElementById('toggleDecodePassword'));
+        toggleDecodePassword.addEventListener('click', () => {
+            setPasswordVisible(decodePassword, toggleDecodePassword, decodePassword.type === 'password');
         });
 
-        function togglePasswordVisibility(input, button) {
-            if (input.type === 'password') {
-                input.type = 'text';
-                button.textContent = input.type === 'password' ? '보기' : '숨김';
-            } else {
-                input.type = 'password';
-                button.textContent = input.type === 'password' ? '보기' : '숨김';
-            }
+        function setPasswordVisible(input, button, visible) {
+            input.type = visible ? 'text' : 'password';
+            button.textContent = visible ? '숨김' : '보기';
         }
 
         encodePassword.addEventListener('input', () => {
             updatePasswordStrength(encodePassword.value);
+            updateCapacityDisplay();
             updateButtonState();
         });
 
         decodePassword.addEventListener('input', updateButtonState);
+
+        // Rough entropy estimate: length × log2(character pool size).
+        function estimatePasswordBits(password) {
+            let pool = 0;
+            if (/[a-z]/.test(password)) pool += 26;
+            if (/[A-Z]/.test(password)) pool += 26;
+            if (/[0-9]/.test(password)) pool += 10;
+            if (/[\x20-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/.test(password)) pool += 33;
+            if (/[^\x00-\x7F]/.test(password)) pool += 100;
+            return Array.from(password).length * Math.log2(Math.max(pool, 2));
+        }
 
         function updatePasswordStrength(password) {
             const bars = [
@@ -2230,37 +1661,28 @@
                 return;
             }
 
-            let strength = 0;
-            if (password.length >= 8) strength++;
-            if (password.length >= 12) strength++;
-            if (/[A-Z]/.test(password) && /[a-z]/.test(password)) strength++;
-            if (/[0-9]/.test(password)) strength++;
-            if (/[^A-Za-z0-9]/.test(password)) strength++;
-
+            const bits = estimatePasswordBits(password);
+            const strength = bits < 28 ? 1 : bits < 40 ? 2 : bits < 60 ? 3 : bits < 80 ? 4 : 5;
             const levels = ['', 'weak', 'weak', 'medium', 'strong', 'strong'];
             const texts = ['', '매우 약함', '약함', '보통', '강함', '매우 강함'];
 
             for (let i = 0; i < Math.min(strength, 4); i++) {
                 bars[i].classList.add(levels[strength]);
             }
-            strengthText.textContent = texts[strength];
+            strengthText.textContent = `${texts[strength]} (약 ${Math.round(bits)}비트)`;
         }
 
-        // Generate Random Key
+        // Generate Random Key (128-bit, hex)
         document.getElementById('generateKey').addEventListener('click', () => {
             const array = new Uint8Array(16);
             window.crypto.getRandomValues(array);
             const key = Array.from(array, byte => byte.toString(16).padStart(2, '0')).join('');
             encodePassword.value = key;
-            encodePassword.type = 'text';
-            document.getElementById('toggleEncodePassword').textContent = '보기';
+            setPasswordVisible(encodePassword, toggleEncodePassword, true);
             updatePasswordStrength(key);
+            updateCapacityDisplay();
             updateButtonState();
-
-            // Copy to clipboard
-            navigator.clipboard.writeText(key).then(() => {
-                showToast('랜덤 키가 생성되어 클립보드에 복사되었습니다!', 'success');
-            });
+            copyText(key, '랜덤 키가 생성되어 클립보드에 복사되었습니다!', '랜덤 키가 생성되었습니다. (클립보드 복사는 실패했습니다)');
         });
 
         copyKeyBtn.addEventListener('click', () => {
@@ -2268,9 +1690,7 @@
                 showToast('복사할 키가 없습니다.', 'warning');
                 return;
             }
-            navigator.clipboard.writeText(encodePassword.value).then(() => {
-                showToast('키가 복사되었습니다.', 'success');
-            });
+            copyText(encodePassword.value, '키가 복사되었습니다.');
         });
 
         exportKeyBtn.addEventListener('click', () => {
@@ -2279,11 +1699,12 @@
                 return;
             }
             const blob = new Blob([encodePassword.value], { type: 'text/plain' });
+            const url = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.href = URL.createObjectURL(blob);
+            link.href = url;
             link.download = 'stego-key.txt';
             link.click();
-            URL.revokeObjectURL(link.href);
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
             showToast('키 파일이 저장되었습니다.', 'success');
         });
 
@@ -2296,6 +1717,7 @@
             file.text().then(text => {
                 encodePassword.value = text.trim();
                 updatePasswordStrength(encodePassword.value);
+                updateCapacityDisplay();
                 updateButtonState();
                 showToast('키를 불러왔습니다.', 'success');
             });
@@ -2319,43 +1741,20 @@
         function updateButtonState() {
             const hasImage = currentImage !== null;
             const hasText = secretText.value.trim().length > 0;
-            const hasEncodePassword = encodePassword.value.length > 0;
-            const hasDecodePassword = decodePassword.value.length > 0;
 
-            encodeBtn.disabled = !(hasImage && hasText && hasEncodePassword);
-            decodeBtn.disabled = !(hasImage && hasDecodePassword);
+            encodeBtn.disabled = !(hasImage && hasText);
+            decodeBtn.disabled = !hasImage;
             verifyBtn.disabled = !hasImage;
         }
 
         // ============================================
         // LSB Steganography Implementation
+        // (these functions are also injected into the Web Worker; keep them self-contained)
         // ============================================
 
         function getChannelOrder(settings) {
             const map = { r: 0, g: 1, b: 2 };
             return settings.channels.map(ch => map[ch]).filter(index => index !== undefined);
-        }
-
-        function buildIndexOrder(imageData, settings) {
-            const channels = getChannelOrder(settings);
-            const totalPixels = imageData.data.length / 4;
-            const indices = [];
-            indices.length = totalPixels * channels.length;
-            let idx = 0;
-            for (let i = 0; i < totalPixels; i++) {
-                const base = i * 4;
-                for (const channel of channels) {
-                    indices[idx++] = base + channel;
-                }
-            }
-
-            if (settings.randomize) {
-                if (!settings.seed) {
-                    throw new Error('랜덤화를 사용할 때는 시드를 입력해야 합니다.');
-                }
-                shuffleArray(indices, hashSeed(settings.seed));
-            }
-            return indices;
         }
 
         function hashSeed(seed) {
@@ -2380,71 +1779,103 @@
             const rand = mulberry32(seed);
             for (let i = array.length - 1; i > 0; i--) {
                 const j = Math.floor(rand() * (i + 1));
-                [array[i], array[j]] = [array[j], array[i]];
+                const tmp = array[i];
+                array[i] = array[j];
+                array[j] = tmp;
             }
         }
 
-        function applyBits(value, bits, bitCount) {
-            const mask = (1 << bitCount) - 1;
-            return (value & ~mask) | bits;
-        }
-
-        /**
-         * Convert string to binary representation
-         * @param {string} str - Input string
-         * @returns {string} - Binary string
-         */
-        function stringToBinary(str) {
-            const encoder = new TextEncoder();
-            const bytes = encoder.encode(str);
-            let binary = '';
-            for (const byte of bytes) {
-                binary += byte.toString(2).padStart(8, '0');
+        function countOpaquePixels(pixels) {
+            let count = 0;
+            for (let i = 3; i < pixels.length; i += 4) {
+                if (pixels[i] === 255) count++;
             }
-            return binary;
+            return count;
         }
 
         /**
-         * Convert binary to string
-         * @param {string} binary - Binary string
-         * @returns {string} - Decoded string
+         * Yields the byte offsets (into ImageData.data) used to carry bits.
+         * Only fully opaque pixels are used: the canvas stores premultiplied alpha, so RGB values of
+         * transparent/semi-transparent pixels do not survive a save/load round trip.
+         * Sequential mode walks the pixels lazily; random mode shuffles all usable slots
+         * (same algorithm and order as v1 for fully opaque images).
          */
-        function binaryToString(binary) {
-            const bytes = [];
-            for (let i = 0; i < binary.length; i += 8) {
-                const byte = binary.slice(i, i + 8);
-                if (byte.length === 8) {
-                    bytes.push(parseInt(byte, 2));
+        function createSlotIterator(pixels, settings) {
+            const channels = getChannelOrder(settings);
+            if (channels.length === 0) {
+                throw new Error('최소 1개 채널은 선택해야 합니다.');
+            }
+            const usablePixels = countOpaquePixels(pixels);
+            const total = usablePixels * channels.length;
+
+            if (settings.randomize) {
+                if (!settings.seed) {
+                    throw new Error('랜덤화를 사용할 때는 시드를 입력해야 합니다.');
                 }
+                const slots = new Uint32Array(total);
+                let k = 0;
+                for (let i = 0; i < pixels.length; i += 4) {
+                    if (pixels[i + 3] !== 255) continue;
+                    for (let c = 0; c < channels.length; c++) {
+                        slots[k++] = i + channels[c];
+                    }
+                }
+                shuffleArray(slots, hashSeed(settings.seed));
+                let position = 0;
+                return {
+                    total,
+                    next: () => (position < total ? slots[position++] : -1)
+                };
             }
-            const decoder = new TextDecoder();
-            return decoder.decode(new Uint8Array(bytes));
+
+            let pixel = 0;
+            let channelIndex = 0;
+            return {
+                total,
+                next: () => {
+                    while (pixel < pixels.length) {
+                        if (pixels[pixel + 3] === 255 && channelIndex < channels.length) {
+                            return pixel + channels[channelIndex++];
+                        }
+                        channelIndex = 0;
+                        pixel += 4;
+                    }
+                    return -1;
+                }
+            };
         }
 
         /**
-         * Encode data into image using LSB
-         * @param {ImageData} imageData - Canvas image data
-         * @param {string} data - Data to hide
-         * @returns {ImageData} - Modified image data
+         * Encode data into image using LSB.
+         * Frame: [32-bit big-endian bit length][UTF-8(data + DELIMITER)]
          */
         function encodeDataInImage(imageData, data, settings) {
             const pixels = imageData.data;
-            const binary = stringToBinary(data + DELIMITER);
-            const lengthBinary = binary.length.toString(2).padStart(HEADER_LENGTH, '0');
-            const fullData = lengthBinary + binary;
+            const body = new TextEncoder().encode(data + DELIMITER);
+            const frame = new Uint8Array(4 + body.length);
+            new DataView(frame.buffer).setUint32(0, body.length * 8);
+            frame.set(body, 4);
 
-            const indices = buildIndexOrder(imageData, settings);
-            const maxBits = indices.length * settings.bitsPerChannel;
-            if (fullData.length > maxBits) {
-                throw new Error(`데이터가 너무 큽니다. 최대 ${Math.floor(maxBits / 8)} 바이트까지 저장 가능합니다.`);
+            const bitsPerChannel = settings.bitsPerChannel;
+            const slots = createSlotIterator(pixels, settings);
+            const totalBits = frame.length * 8;
+            const maxBits = slots.total * bitsPerChannel;
+            if (totalBits > maxBits) {
+                const delimiterBytes = new TextEncoder().encode(DELIMITER).length;
+                const maxBytes = Math.max(0, Math.floor((maxBits - HEADER_LENGTH) / 8) - delimiterBytes);
+                throw new Error(`데이터가 너무 큽니다. 현재 설정으로는 최대 ${maxBytes} 바이트까지 저장 가능합니다.`);
             }
 
-            let bitIndex = 0;
-            for (let i = 0; i < indices.length && bitIndex < fullData.length; i++) {
-                const slice = fullData.slice(bitIndex, bitIndex + settings.bitsPerChannel).padEnd(settings.bitsPerChannel, '0');
-                const bits = parseInt(slice, 2);
-                pixels[indices[i]] = applyBits(pixels[indices[i]], bits, settings.bitsPerChannel);
-                bitIndex += settings.bitsPerChannel;
+            const mask = (1 << bitsPerChannel) - 1;
+            for (let bit = 0; bit < totalBits; bit += bitsPerChannel) {
+                let value = 0;
+                for (let b = 0; b < bitsPerChannel; b++) {
+                    const position = bit + b;
+                    const bitValue = position < totalBits ? (frame[position >> 3] >> (7 - (position & 7))) & 1 : 0;
+                    value = (value << 1) | bitValue;
+                }
+                const index = slots.next();
+                pixels[index] = (pixels[index] & ~mask) | value;
             }
 
             return imageData;
@@ -2452,44 +1883,43 @@
 
         /**
          * Decode data from image using LSB
-         * @param {ImageData} imageData - Canvas image data
-         * @returns {string} - Extracted data
          */
         function decodeDataFromImage(imageData, settings) {
             const pixels = imageData.data;
-            const indices = buildIndexOrder(imageData, settings);
-            const maxBits = indices.length * settings.bitsPerChannel;
+            const bitsPerChannel = settings.bitsPerChannel;
+            const slots = createSlotIterator(pixels, settings);
+            const maxBits = slots.total * bitsPerChannel;
+            const mask = (1 << bitsPerChannel) - 1;
+            const slotsPerByte = 8 / bitsPerChannel;
 
-            let binary = '';
-            let dataLength = null;
-            const targetMinBits = HEADER_LENGTH;
-
-            for (let i = 0; i < indices.length; i++) {
-                const value = pixels[indices[i]];
-                const bits = (value & ((1 << settings.bitsPerChannel) - 1))
-                    .toString(2)
-                    .padStart(settings.bitsPerChannel, '0');
-                binary += bits;
-
-                if (dataLength === null && binary.length >= targetMinBits) {
-                    const header = binary.slice(0, HEADER_LENGTH);
-                    dataLength = parseInt(header, 2);
-                    if (dataLength <= 0 || dataLength > maxBits) {
-                        throw new Error('이 이미지에는 숨겨진 데이터가 없거나 손상되었습니다.');
+            const readByte = () => {
+                let value = 0;
+                for (let i = 0; i < slotsPerByte; i++) {
+                    const index = slots.next();
+                    if (index < 0) {
+                        throw new Error('데이터가 이미지 끝을 넘어갑니다. 이미지가 손상되었거나 설정이 다릅니다.');
                     }
+                    value = (value << bitsPerChannel) | (pixels[index] & mask);
                 }
+                return value;
+            };
 
-                if (dataLength !== null && binary.length >= HEADER_LENGTH + dataLength) {
-                    break;
-                }
-            }
-
-            if (dataLength === null) {
+            if (maxBits < HEADER_LENGTH) {
                 throw new Error('데이터 길이를 읽지 못했습니다.');
             }
+            let dataLength = 0;
+            for (let i = 0; i < HEADER_LENGTH / 8; i++) {
+                dataLength = dataLength * 256 + readByte();
+            }
+            if (dataLength <= 0 || dataLength % 8 !== 0 || HEADER_LENGTH + dataLength > maxBits) {
+                throw new Error('이 이미지에는 숨겨진 데이터가 없거나 손상되었습니다.');
+            }
 
-            const payloadBinary = binary.slice(HEADER_LENGTH, HEADER_LENGTH + dataLength);
-            const decoded = binaryToString(payloadBinary);
+            const bytes = new Uint8Array(dataLength / 8);
+            for (let i = 0; i < bytes.length; i++) {
+                bytes[i] = readByte();
+            }
+            const decoded = new TextDecoder().decode(bytes);
             const delimiterIndex = decoded.indexOf(DELIMITER);
 
             if (delimiterIndex === -1) {
@@ -2499,47 +1929,214 @@
             return decoded.substring(0, delimiterIndex);
         }
 
-        // ============================================
-        // AES Encryption/Decryption
-        // ============================================
-
-        /**
-         * Encrypt text using AES-256
-         * @param {string} text - Plain text
-         * @param {string} key - Encryption key
-         * @returns {string} - Encrypted cipher text
-         */
-        function encryptAES(text, key) {
-            return CryptoJS.AES.encrypt(text, key).toString();
+        function isKnownPayload(payload) {
+            return payload.startsWith('STEGO2|') || payload.startsWith('STEGO1|') || payload.startsWith('U2FsdGVkX1');
         }
 
-        /**
-         * Decrypt AES-256 cipher text
-         * @param {string} cipherText - Encrypted text
-         * @param {string} key - Decryption key
-         * @returns {string} - Decrypted plain text
-         */
-        function decryptAES(cipherText, key) {
-            const bytes = CryptoJS.AES.decrypt(cipherText, key);
-            const decrypted = bytes.toString(CryptoJS.enc.Utf8);
-            if (!decrypted) {
+        // Settings to try when looking for hidden data: the current UI settings first, then every
+        // sequential combination, then random order (only with the given seed and channels).
+        function listCandidateSettings(preferred) {
+            const channelSets = [['r', 'g', 'b'], ['r', 'g'], ['r', 'b'], ['g', 'b'], ['r'], ['g'], ['b']];
+            const keyOf = s => `${s.bitsPerChannel}|${s.channels.join('')}|${s.randomize}`;
+            const candidates = [];
+            const seen = new Set();
+            const push = (candidate) => {
+                if (candidate.randomize && !candidate.seed) return;
+                if (seen.has(keyOf(candidate))) return;
+                seen.add(keyOf(candidate));
+                candidates.push(candidate);
+            };
+            push({ bitsPerChannel: preferred.bitsPerChannel, channels: preferred.channels, randomize: preferred.randomize, seed: preferred.seed });
+            for (const bitsPerChannel of [1, 2]) {
+                for (const channels of channelSets) {
+                    push({ bitsPerChannel, channels, randomize: false, seed: '' });
+                }
+            }
+            if (preferred.seed) {
+                for (const bitsPerChannel of [1, 2]) {
+                    push({ bitsPerChannel, channels: preferred.channels, randomize: true, seed: preferred.seed });
+                }
+            }
+            return candidates;
+        }
+
+        function detectPayload(imageData, preferred) {
+            for (const candidate of listCandidateSettings(preferred)) {
+                try {
+                    const payload = decodeDataFromImage(imageData, candidate);
+                    if (isKnownPayload(payload)) {
+                        return { payload, settings: candidate };
+                    }
+                } catch (error) {
+                    // try the next candidate
+                }
+            }
+            throw new Error('숨겨진 데이터를 찾지 못했습니다. 픽셀 랜덤화를 사용했다면 시드와 채널을 확인하세요.');
+        }
+
+        function handleWorkerMessage(event) {
+            const { id, type, imageData, payload, settings } = event.data;
+            try {
+                let result;
+                if (type === 'encode') result = encodeDataInImage(imageData, payload, settings);
+                else if (type === 'decode') result = decodeDataFromImage(imageData, settings);
+                else if (type === 'detect') result = detectPayload(imageData, settings);
+                else throw new Error(`알 수 없는 작업: ${type}`);
+                self.postMessage({ id, result });
+            } catch (error) {
+                self.postMessage({ id, error: error.message });
+            }
+        }
+
+        // ============================================
+        // Encryption (Web Crypto: PBKDF2-SHA256 + AES-256-GCM)
+        // ============================================
+        function bytesToBase64(bytes) {
+            let binary = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+            }
+            return btoa(binary);
+        }
+
+        function base64ToBytes(base64) {
+            const binary = atob(base64);
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+                bytes[i] = binary.charCodeAt(i);
+            }
+            return bytes;
+        }
+
+        function getSubtle() {
+            if (!globalThis.crypto || !globalThis.crypto.subtle) {
+                throw new Error('이 환경에서는 Web Crypto를 사용할 수 없습니다. HTTPS 또는 localhost에서 열어주세요.');
+            }
+            return globalThis.crypto.subtle;
+        }
+
+        async function deriveAesKey(password, salt) {
+            const subtle = getSubtle();
+            const baseKey = await subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+            return subtle.deriveKey(
+                { name: 'PBKDF2', salt, iterations: PBKDF2_ITERATIONS, hash: 'SHA-256' },
+                baseKey,
+                { name: 'AES-GCM', length: 256 },
+                false,
+                ['encrypt', 'decrypt']
+            );
+        }
+
+        async function encryptText(plainText, password) {
+            const salt = globalThis.crypto.getRandomValues(new Uint8Array(SALT_BYTES));
+            const iv = globalThis.crypto.getRandomValues(new Uint8Array(IV_BYTES));
+            const key = await deriveAesKey(password, salt);
+            const cipher = new Uint8Array(await getSubtle().encrypt(
+                { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(PAYLOAD_PREFIX_ENCRYPTED) },
+                key,
+                new TextEncoder().encode(plainText)
+            ));
+            const out = new Uint8Array(SALT_BYTES + IV_BYTES + cipher.length);
+            out.set(salt, 0);
+            out.set(iv, SALT_BYTES);
+            out.set(cipher, SALT_BYTES + IV_BYTES);
+            return bytesToBase64(out);
+        }
+
+        async function decryptText(base64, password) {
+            let bytes;
+            try {
+                bytes = base64ToBytes(base64);
+            } catch (error) {
+                throw new Error('숨겨진 데이터가 손상되었습니다.');
+            }
+            if (bytes.length < SALT_BYTES + IV_BYTES + GCM_TAG_BYTES) {
+                throw new Error('숨겨진 데이터가 손상되었습니다.');
+            }
+            const salt = bytes.subarray(0, SALT_BYTES);
+            const iv = bytes.subarray(SALT_BYTES, SALT_BYTES + IV_BYTES);
+            const cipher = bytes.subarray(SALT_BYTES + IV_BYTES);
+            const key = await deriveAesKey(password, salt);
+            try {
+                const plain = await getSubtle().decrypt(
+                    { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(PAYLOAD_PREFIX_ENCRYPTED) },
+                    key,
+                    cipher
+                );
+                return new TextDecoder().decode(plain);
+            } catch (error) {
                 throw new Error('복호화 실패: 잘못된 키이거나 데이터가 손상되었습니다.');
             }
-            return decrypted;
         }
 
-        function buildPayload(encrypted, settings) {
-            const meta = {
-                v: 1,
+        function buildInnerJson(text, settings) {
+            return JSON.stringify({
                 bits: settings.bitsPerChannel,
                 channels: settings.channels.join('').toUpperCase(),
-                randomize: settings.randomize
-            };
-            return `${STEGO_MAGIC}|${JSON.stringify(meta)}|${encrypted}`;
+                randomize: settings.randomize,
+                message: text
+            });
         }
 
-        function parsePayload(payload) {
-            if (!payload.startsWith(`${STEGO_MAGIC}|`)) {
+        // Exact size of the payload string (UTF-8 bytes) that buildPayload() will produce.
+        function getPayloadByteLength(text, settings, hasPassword) {
+            const jsonBytes = new TextEncoder().encode(buildInnerJson(text, settings)).length;
+            if (!hasPassword) {
+                return PAYLOAD_PREFIX_PLAIN.length + jsonBytes;
+            }
+            const binaryLength = SALT_BYTES + IV_BYTES + jsonBytes + GCM_TAG_BYTES;
+            return PAYLOAD_PREFIX_ENCRYPTED.length + Math.ceil(binaryLength / 3) * 4;
+        }
+
+        async function buildPayload(text, password, settings) {
+            const inner = buildInnerJson(text, settings);
+            if (!password) {
+                return PAYLOAD_PREFIX_PLAIN + inner;
+            }
+            return PAYLOAD_PREFIX_ENCRYPTED + await encryptText(inner, password);
+        }
+
+        function parseInner(json) {
+            let inner;
+            try {
+                inner = JSON.parse(json);
+            } catch (error) {
+                throw new Error('숨겨진 데이터가 손상되었습니다.');
+            }
+            if (!inner || typeof inner.message !== 'string') {
+                throw new Error('숨겨진 데이터가 손상되었습니다.');
+            }
+            return inner;
+        }
+
+        function describePayloadFormat(payload) {
+            if (payload.startsWith(PAYLOAD_PREFIX_ENCRYPTED)) return '암호화됨 (AES-256-GCM)';
+            if (payload.startsWith(PAYLOAD_PREFIX_PLAIN)) return '암호화 안 됨';
+            return '이전 형식 (CryptoJS AES)';
+        }
+
+        // Returns { message, encrypted, legacy } for any supported payload format.
+        async function openPayload(payload, password) {
+            if (payload.startsWith(PAYLOAD_PREFIX_PLAIN)) {
+                const inner = parseInner(payload.slice(PAYLOAD_PREFIX_PLAIN.length));
+                return { message: inner.message, encrypted: false, legacy: false };
+            }
+            if (!password) {
+                throw new Error('이 이미지의 메시지는 암호화되어 있습니다. 복호화 키를 입력하세요.');
+            }
+            if (payload.startsWith(PAYLOAD_PREFIX_ENCRYPTED)) {
+                const inner = parseInner(await decryptText(payload.slice(PAYLOAD_PREFIX_ENCRYPTED.length), password));
+                return { message: inner.message, encrypted: true, legacy: false };
+            }
+            const legacy = parseLegacyPayload(payload);
+            return { message: await decryptLegacy(legacy.encrypted, password), encrypted: true, legacy: true };
+        }
+
+        // ============================================
+        // Legacy (v1) payloads: CryptoJS passphrase AES, loaded only when needed
+        // ============================================
+        function parseLegacyPayload(payload) {
+            if (!payload.startsWith(LEGACY_MAGIC)) {
                 return { encrypted: payload, meta: null };
             }
             const parts = payload.split('|');
@@ -2555,165 +2152,59 @@
             }
         }
 
+        let legacyCryptoPromise = null;
+        function loadLegacyCrypto() {
+            if (globalThis.CryptoJS) return Promise.resolve(globalThis.CryptoJS);
+            if (!legacyCryptoPromise) {
+                legacyCryptoPromise = new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = CRYPTOJS_URL;
+                    script.integrity = CRYPTOJS_SRI;
+                    script.crossOrigin = 'anonymous';
+                    script.referrerPolicy = 'no-referrer';
+                    script.onload = () => resolve(globalThis.CryptoJS);
+                    script.onerror = () => {
+                        legacyCryptoPromise = null;
+                        script.remove();
+                        reject(new Error('이전 형식 복호화에 필요한 CryptoJS를 불러오지 못했습니다. 네트워크 연결을 확인하세요.'));
+                    };
+                    document.head.appendChild(script);
+                });
+            }
+            return legacyCryptoPromise;
+        }
+
+        async function decryptLegacy(cipherText, password) {
+            const CryptoJS = await loadLegacyCrypto();
+            let decrypted = '';
+            try {
+                decrypted = CryptoJS.AES.decrypt(cipherText, password).toString(CryptoJS.enc.Utf8);
+            } catch (error) {
+                decrypted = '';
+            }
+            if (!decrypted) {
+                throw new Error('복호화 실패: 잘못된 키이거나 데이터가 손상되었습니다.');
+            }
+            return decrypted;
+        }
+
         // ============================================
         // Web Worker (optional)
         // ============================================
+        const WORKER_FUNCTIONS = [
+            getChannelOrder, hashSeed, mulberry32, shuffleArray, countOpaquePixels, createSlotIterator,
+            encodeDataInImage, decodeDataFromImage, isKnownPayload, listCandidateSettings, detectPayload,
+            handleWorkerMessage
+        ];
+
         function ensureWorker() {
             if (stegoWorker) return stegoWorker;
-            const workerCode = `
-                const HEADER_LENGTH = ${HEADER_LENGTH};
-
-                function stringToBinary(str) {
-                    const encoder = new TextEncoder();
-                    const bytes = encoder.encode(str);
-                    let binary = '';
-                    for (const byte of bytes) {
-                        binary += byte.toString(2).padStart(8, '0');
-                    }
-                    return binary;
-                }
-
-                function binaryToString(binary) {
-                    const bytes = [];
-                    for (let i = 0; i < binary.length; i += 8) {
-                        const byte = binary.slice(i, i + 8);
-                        if (byte.length === 8) {
-                            bytes.push(parseInt(byte, 2));
-                        }
-                    }
-                    const decoder = new TextDecoder();
-                    return decoder.decode(new Uint8Array(bytes));
-                }
-
-                function hashSeed(seed) {
-                    let hash = 2166136261;
-                    for (let i = 0; i < seed.length; i++) {
-                        hash ^= seed.charCodeAt(i);
-                        hash = Math.imul(hash, 16777619);
-                    }
-                    return hash >>> 0;
-                }
-
-                function mulberry32(a) {
-                    return function() {
-                        let t = a += 0x6D2B79F5;
-                        t = Math.imul(t ^ (t >>> 15), t | 1);
-                        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-                        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-                    };
-                }
-
-                function shuffleArray(array, seed) {
-                    const rand = mulberry32(seed);
-                    for (let i = array.length - 1; i > 0; i--) {
-                        const j = Math.floor(rand() * (i + 1));
-                        [array[i], array[j]] = [array[j], array[i]];
-                    }
-                }
-
-                function getChannelOrder(settings) {
-                    const map = { r: 0, g: 1, b: 2 };
-                    return settings.channels.map(ch => map[ch]).filter(index => index !== undefined);
-                }
-
-                function buildIndexOrder(imageData, settings) {
-                    const channels = getChannelOrder(settings);
-                    const totalPixels = imageData.data.length / 4;
-                    const indices = [];
-                    indices.length = totalPixels * channels.length;
-                    let idx = 0;
-                    for (let i = 0; i < totalPixels; i++) {
-                        const base = i * 4;
-                        for (const channel of channels) {
-                            indices[idx++] = base + channel;
-                        }
-                    }
-                    if (settings.randomize) {
-                        if (!settings.seed) {
-                            throw new Error('랜덤화를 사용할 때는 시드를 입력해야 합니다.');
-                        }
-                        shuffleArray(indices, hashSeed(settings.seed));
-                    }
-                    return indices;
-                }
-
-                function applyBits(value, bits, bitCount) {
-                    const mask = (1 << bitCount) - 1;
-                    return (value & ~mask) | bits;
-                }
-
-                function encodeDataInImage(imageData, data, settings) {
-                    const pixels = imageData.data;
-                    const binary = stringToBinary(data + '${DELIMITER}');
-                    const lengthBinary = binary.length.toString(2).padStart(HEADER_LENGTH, '0');
-                    const fullData = lengthBinary + binary;
-                    const indices = buildIndexOrder(imageData, settings);
-                    const maxBits = indices.length * settings.bitsPerChannel;
-                    if (fullData.length > maxBits) {
-                        throw new Error('데이터가 너무 큽니다.');
-                    }
-                    let bitIndex = 0;
-                    for (let i = 0; i < indices.length && bitIndex < fullData.length; i++) {
-                        const slice = fullData.slice(bitIndex, bitIndex + settings.bitsPerChannel)
-                            .padEnd(settings.bitsPerChannel, '0');
-                        const bits = parseInt(slice, 2);
-                        pixels[indices[i]] = applyBits(pixels[indices[i]], bits, settings.bitsPerChannel);
-                        bitIndex += settings.bitsPerChannel;
-                    }
-                    return imageData;
-                }
-
-                function decodeDataFromImage(imageData, settings) {
-                    const pixels = imageData.data;
-                    const indices = buildIndexOrder(imageData, settings);
-                    const maxBits = indices.length * settings.bitsPerChannel;
-                    let binary = '';
-                    let dataLength = null;
-                    for (let i = 0; i < indices.length; i++) {
-                        const value = pixels[indices[i]];
-                        const bits = (value & ((1 << settings.bitsPerChannel) - 1))
-                            .toString(2)
-                            .padStart(settings.bitsPerChannel, '0');
-                        binary += bits;
-                        if (dataLength === null && binary.length >= HEADER_LENGTH) {
-                            const header = binary.slice(0, HEADER_LENGTH);
-                            dataLength = parseInt(header, 2);
-                            if (dataLength <= 0 || dataLength > maxBits) {
-                                throw new Error('이 이미지에는 숨겨진 데이터가 없거나 손상되었습니다.');
-                            }
-                        }
-                        if (dataLength !== null && binary.length >= HEADER_LENGTH + dataLength) {
-                            break;
-                        }
-                    }
-                    if (dataLength === null) {
-                        throw new Error('데이터 길이를 읽지 못했습니다.');
-                    }
-                    const payloadBinary = binary.slice(HEADER_LENGTH, HEADER_LENGTH + dataLength);
-                    const decoded = binaryToString(payloadBinary);
-                    const delimiterIndex = decoded.indexOf('${DELIMITER}');
-                    if (delimiterIndex === -1) {
-                        throw new Error('데이터 종료 마커를 찾을 수 없습니다.');
-                    }
-                    return decoded.substring(0, delimiterIndex);
-                }
-
-                self.onmessage = (event) => {
-                    const { id, type, imageData, payload, settings } = event.data;
-                    try {
-                        if (type === 'encode') {
-                            const result = encodeDataInImage(imageData, payload, settings);
-                            self.postMessage({ id, result });
-                        }
-                        if (type === 'decode') {
-                            const result = decodeDataFromImage(imageData, settings);
-                            self.postMessage({ id, result });
-                        }
-                    } catch (error) {
-                        self.postMessage({ id, error: error.message });
-                    }
-                };
-            `;
+            const workerCode = [
+                `const HEADER_LENGTH = ${HEADER_LENGTH};`,
+                `const DELIMITER = ${JSON.stringify(DELIMITER)};`,
+                ...WORKER_FUNCTIONS.map(fn => fn.toString()),
+                'self.onmessage = handleWorkerMessage;'
+            ].join('\n');
 
             const blob = new Blob([workerCode], { type: 'application/javascript' });
             const url = URL.createObjectURL(blob);
@@ -2722,32 +2213,118 @@
             return stegoWorker;
         }
 
-        function runWorkerTask({ type, imageData, payload, settings }) {
+        function resetWorker() {
+            if (!stegoWorker) return;
+            stegoWorker.terminate();
+            URL.revokeObjectURL(stegoWorker._url);
+            stegoWorker = null;
+        }
+
+        function runWorkerTask(message) {
             return new Promise((resolve, reject) => {
-                const worker = ensureWorker();
+                let worker;
+                try {
+                    worker = ensureWorker();
+                } catch (error) {
+                    reject(error);
+                    return;
+                }
                 const id = `${Date.now()}-${Math.random()}`;
+                const cleanup = () => {
+                    worker.removeEventListener('message', handleMessage);
+                    worker.removeEventListener('error', handleError);
+                    worker.removeEventListener('messageerror', handleError);
+                };
                 const handleMessage = (event) => {
                     if (event.data.id !== id) return;
-                    worker.removeEventListener('message', handleMessage);
+                    cleanup();
                     if (event.data.error) {
                         reject(new Error(event.data.error));
                     } else {
                         resolve(event.data.result);
                     }
                 };
+                const handleError = (event) => {
+                    if (event.preventDefault) event.preventDefault();
+                    cleanup();
+                    resetWorker();
+                    reject(new Error('Web Worker 처리 중 오류가 발생했습니다(메모리 부족 등). 더 작은 이미지를 쓰거나 Web Worker 옵션을 끄고 다시 시도하세요.'));
+                };
                 worker.addEventListener('message', handleMessage);
-                worker.postMessage({ id, type, imageData, payload, settings });
+                worker.addEventListener('error', handleError);
+                worker.addEventListener('messageerror', handleError);
+                try {
+                    worker.postMessage({ id, ...message });
+                } catch (error) {
+                    cleanup();
+                    reject(error);
+                }
             });
+        }
+
+        // Runs a stego task in the worker or on the main thread, depending on the setting.
+        async function runStegoTask(message, useWorker) {
+            if (useWorker) {
+                return runWorkerTask(message);
+            }
+            if (message.type === 'encode') return encodeDataInImage(message.imageData, message.payload, message.settings);
+            if (message.type === 'decode') return decodeDataFromImage(message.imageData, message.settings);
+            return detectPayload(message.imageData, message.settings);
         }
 
         // ============================================
         // Main Encode/Decode Functions
         // ============================================
+        function cloneImageData(source) {
+            return new ImageData(new Uint8ClampedArray(source.data), source.width, source.height);
+        }
+
+        function canvasToBlob(targetCanvas) {
+            return new Promise((resolve, reject) => {
+                targetCanvas.toBlob(blob => {
+                    if (blob) resolve(blob);
+                    else reject(new Error('PNG 이미지를 만들지 못했습니다.'));
+                }, 'image/png');
+            });
+        }
+
+        function loadImageFromBlob(blob) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(blob);
+                const img = new Image();
+                img.onload = () => {
+                    URL.revokeObjectURL(url);
+                    resolve(img);
+                };
+                img.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    reject(new Error('생성된 이미지를 다시 읽지 못했습니다.'));
+                };
+                img.src = url;
+            });
+        }
+
+        // Re-reads the produced PNG the same way decoding does and checks that the payload survived.
+        async function verifyEncodedBlob(blob, payload, settings) {
+            try {
+                const img = await loadImageFromBlob(blob);
+                const checkCanvas = document.createElement('canvas');
+                checkCanvas.width = img.naturalWidth;
+                checkCanvas.height = img.naturalHeight;
+                const checkCtx = checkCanvas.getContext('2d', { willReadFrequently: true });
+                checkCtx.drawImage(img, 0, 0);
+                const imageData = checkCtx.getImageData(0, 0, checkCanvas.width, checkCanvas.height);
+                const decoded = await runStegoTask({ type: 'decode', imageData, settings }, settings.useWorker);
+                return decoded === payload;
+            } catch (error) {
+                return false;
+            }
+        }
 
         encodeBtn.addEventListener('click', async () => {
             try {
-                showLoading('암호화 중...');
-                await delay(100);
+                showLoading('준비 중...');
+                await delay(50);
 
                 const settings = getStegoSettings();
                 const text = secretText.value;
@@ -2756,49 +2333,50 @@
                 if (settings.randomize && !settings.seed) {
                     throw new Error('랜덤화 시드를 입력해주세요.');
                 }
-                if (!settings.stripMetadata) {
-                    showToast('브라우저 저장은 메타데이터를 유지할 수 없습니다.', 'warning');
+
+                const payloadBytes = getPayloadByteLength(text, settings, password.length > 0);
+                const maxBytes = getMaxPayloadBytes(settings);
+                if (payloadBytes > maxBytes) {
+                    throw new Error(`데이터가 너무 큽니다. 저장될 데이터 ${payloadBytes} 바이트 / 최대 ${maxBytes} 바이트`);
                 }
 
-                // Encrypt the message
-                updateLoading('AES-256 암호화 중...', 20);
-                await delay(100);
-                const encrypted = encryptAES(text, password);
-                const payload = buildPayload(encrypted, settings);
+                updateLoading(password ? 'AES-256-GCM 암호화 중 (PBKDF2 키 파생)...' : '데이터 준비 중...', 20);
+                await delay(50);
+                const payload = await buildPayload(text, password, settings);
 
-                // Create a copy of the image data
-                updateLoading('이미지 데이터 준비 중...', 40);
-                await delay(100);
-                ctx.drawImage(currentImage, 0, 0);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                updateLoading('LSB 스테가노그래피 처리 중...', 50);
+                await delay(50);
+                const imageData = cloneImageData(originalImageData);
+                const encodedData = await runStegoTask({ type: 'encode', imageData, payload, settings }, settings.useWorker);
 
-                // Encode the data
-                updateLoading('LSB 스테가노그래피 처리 중...', 60);
-                await delay(100);
-                const encodedData = settings.useWorker
-                    ? await runWorkerTask({ type: 'encode', imageData, payload, settings })
-                    : encodeDataInImage(imageData, payload, settings);
-
-                // Put the modified data back
-                updateLoading('이미지 생성 중...', 80);
-                await delay(100);
+                updateLoading('PNG 생성 중...', 70);
+                await delay(50);
+                canvas.width = encodedData.width;
+                canvas.height = encodedData.height;
                 ctx.putImageData(encodedData, 0, 0);
+                const blob = await canvasToBlob(canvas);
 
-                // Convert to PNG
-                encodedImageDataURL = canvas.toDataURL('image/png');
+                updateLoading('결과 검증 중...', 90);
+                const verified = await verifyEncodedBlob(blob, payload, settings);
 
-                // Show comparison
-                updateLoading('완료!', 100);
-                await delay(200);
+                resetEncodedOutput();
+                encodedBlob = blob;
+                encodedBlobURL = URL.createObjectURL(blob);
+                lastEncodeInfo = { settings, hasPassword: password.length > 0 };
 
                 document.getElementById('originalCompare').src = imagePreview.src;
-                document.getElementById('encodedCompare').src = encodedImageDataURL;
+                document.getElementById('encodedCompare').src = encodedBlobURL;
                 encodeResult.classList.add('visible');
 
-                checksumText.textContent = '체크섬: -';
-
                 hideLoading();
-                showToast('메시지가 성공적으로 숨겨졌습니다!', 'success');
+                if (verified) {
+                    showToast('메시지가 성공적으로 숨겨졌습니다! (다시 읽기 검증 통과)', 'success');
+                } else {
+                    showToast('경고: 생성된 이미지를 다시 읽었을 때 데이터가 일치하지 않습니다. 브라우저의 캔버스 지문 방지(노이즈) 기능이 픽셀을 바꿨을 수 있습니다. 다른 브라우저를 사용하거나 해당 기능을 끄고 다시 시도하세요.', 'error');
+                }
+                if (!password) {
+                    showToast('키 없이 저장했습니다. 이미지를 가진 누구나 메시지를 읽을 수 있습니다.', 'warning');
+                }
 
                 addHistoryEntry({
                     mode: 'encode',
@@ -2816,52 +2394,40 @@
         decodeBtn.addEventListener('click', async () => {
             try {
                 showLoading('데이터 추출 중...');
-                await delay(100);
+                await delay(50);
 
-                const settings = getStegoSettings();
+                const preferred = getStegoSettings();
                 const password = decodePassword.value;
 
-                if (settings.randomize && !settings.seed) {
-                    throw new Error('랜덤화 시드를 입력해주세요.');
-                }
+                updateLoading('LSB 데이터 찾는 중...', 40);
+                await delay(50);
+                const found = await runStegoTask({ type: 'detect', imageData: originalImageData, settings: preferred }, preferred.useWorker);
+                const changed = applySettingsToUI(found.settings);
 
-                // Get image data
-                updateLoading('이미지 분석 중...', 30);
-                await delay(100);
-                ctx.drawImage(currentImage, 0, 0);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                updateLoading(password ? '복호화 중...' : '메시지 읽는 중...', 80);
+                await delay(50);
+                const opened = await openPayload(found.payload, password);
 
-                // Extract the data
-                updateLoading('LSB 데이터 추출 중...', 60);
-                await delay(100);
-                const payload = settings.useWorker
-                    ? await runWorkerTask({ type: 'decode', imageData, settings })
-                    : decodeDataFromImage(imageData, settings);
-                const parsed = parsePayload(payload);
-                if (parsed.meta) {
-                    applyMetadataToSettings(parsed.meta);
-                }
-
-                // Decrypt
-                updateLoading('AES-256 복호화 중...', 90);
-                await delay(100);
-                const decrypted = decryptAES(parsed.encrypted, password);
-
-                // Show result
                 updateLoading('완료!', 100);
-                await delay(200);
+                await delay(100);
 
-                document.getElementById('decodedText').textContent = decrypted;
+                decodedText.textContent = opened.message;
                 decodeResult.classList.add('visible');
 
                 hideLoading();
                 showToast('메시지가 성공적으로 추출되었습니다!', 'success');
+                if (changed) {
+                    showToast(`숨김 데이터 설정(${settingsSummary(found.settings)})을 자동으로 적용했습니다.`, 'success');
+                }
+                if (!opened.encrypted) {
+                    showToast('이 메시지는 암호화 없이 저장되어 있었습니다.', 'warning');
+                }
 
                 addHistoryEntry({
                     mode: 'decode',
                     fileName: document.getElementById('fileName').textContent,
                     resolution: document.getElementById('resolution').textContent,
-                    settings: settingsSummary(settings)
+                    settings: settingsSummary(found.settings)
                 });
 
             } catch (error) {
@@ -2872,48 +2438,32 @@
 
         // Copy decoded text
         document.getElementById('copyDecoded').addEventListener('click', () => {
-            const text = document.getElementById('decodedText').textContent;
-            navigator.clipboard.writeText(text).then(() => {
-                showToast('클립보드에 복사되었습니다!', 'success');
-            });
+            copyText(decodedText.textContent, '클립보드에 복사되었습니다!');
         });
 
         // Download encoded image
         downloadBtn.addEventListener('click', () => {
-            if (!encodedImageDataURL) return;
+            if (!encodedBlobURL) return;
 
             const link = document.createElement('a');
-            link.download = 'stego_secret.png';
-            link.href = encodedImageDataURL;
+            link.download = OUTPUT_FILE_NAME;
+            link.href = encodedBlobURL;
             link.click();
 
             showToast('이미지가 다운로드되었습니다!', 'success');
         });
 
         verifyBtn.addEventListener('click', async () => {
-            if (!currentImage) return;
+            if (!originalImageData) return;
             try {
                 verifyStatus.style.display = 'block';
                 verifyStatus.className = 'status-box';
                 verifyStatus.textContent = '검사 중...';
-                const settings = getStegoSettings();
-                if (settings.randomize && !settings.seed) {
-                    throw new Error('랜덤화 시드를 입력해주세요.');
-                }
-                ctx.drawImage(currentImage, 0, 0);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const payload = settings.useWorker
-                    ? await runWorkerTask({ type: 'decode', imageData, settings })
-                    : decodeDataFromImage(imageData, settings);
-                const parsed = parsePayload(payload);
-                if (parsed.meta) {
-                    verifyStatus.classList.add('success');
-                    verifyStatus.textContent = `숨김 데이터 발견됨 · 설정: ${settingsSummaryFromMeta(parsed.meta)}`;
-                    applyMetadataToSettings(parsed.meta);
-                } else {
-                    verifyStatus.classList.add('error');
-                    verifyStatus.textContent = '숨김 데이터 구조를 확인할 수 없습니다.';
-                }
+                const preferred = getStegoSettings();
+                const found = await runStegoTask({ type: 'detect', imageData: originalImageData, settings: preferred }, preferred.useWorker);
+                const changed = applySettingsToUI(found.settings);
+                verifyStatus.classList.add('success');
+                verifyStatus.textContent = `숨김 데이터 발견됨 · 설정: ${settingsSummary(found.settings)} · 형식: ${describePayloadFormat(found.payload)}${changed ? ' · 설정을 자동 적용했습니다' : ''}`;
             } catch (error) {
                 verifyStatus.classList.add('error');
                 verifyStatus.textContent = error.message;
@@ -2925,38 +2475,42 @@
                 showToast('복사할 키가 없습니다.', 'warning');
                 return;
             }
-            navigator.clipboard.writeText(encodePassword.value).then(() => {
-                showToast('키가 복사되었습니다.', 'success');
-            });
+            copyText(encodePassword.value, '키가 복사되었습니다.');
         });
 
+        // Share text never contains the key or seed: those must travel over a separate channel.
         copySharePackBtn.addEventListener('click', () => {
-            if (!encodePassword.value) {
-                showToast('공유할 키가 없습니다.', 'warning');
+            if (!lastEncodeInfo) {
+                showToast('먼저 메시지를 숨겨 이미지를 만드세요.', 'warning');
                 return;
             }
-            const settings = getStegoSettings();
-            const settingsText = settingsSummary(settings);
-            const fileName = document.getElementById('fileName').textContent || 'stego_secret.png';
-            const seedLine = settings.randomize ? `\n시드: ${settings.seed || '필수 입력'}` : '';
-            const payload = `이미지: ${fileName}\n키: ${encodePassword.value}\n설정: ${settingsText}${seedLine}`;
-            navigator.clipboard.writeText(payload).then(() => {
-                showToast('공유 텍스트가 복사되었습니다.', 'success');
-            });
+            const { settings, hasPassword } = lastEncodeInfo;
+            const lines = [
+                `이미지: ${OUTPUT_FILE_NAME}`,
+                `설정: ${settingsSummary(settings)}`,
+                hasPassword ? '키: 별도 채널로 전달합니다' : '키: 없음 (암호화하지 않음)'
+            ];
+            if (settings.randomize) {
+                lines.push('시드: 별도 채널로 전달합니다');
+            }
+            copyText(lines.join('\n'), '공유 텍스트가 복사되었습니다. (키 미포함)');
         });
 
         checksumBtn.addEventListener('click', async () => {
-            if (!encodedImageDataURL) {
+            if (!encodedBlob) {
                 showToast('체크섬을 계산할 이미지가 없습니다.', 'warning');
                 return;
             }
-            const response = await fetch(encodedImageDataURL);
-            const buffer = await response.arrayBuffer();
-            const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-            const hashArray = Array.from(new Uint8Array(hashBuffer));
-            const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-            checksumText.textContent = `체크섬: ${hashHex}`;
-            showToast('체크섬이 생성되었습니다.', 'success');
+            try {
+                const buffer = await encodedBlob.arrayBuffer();
+                const hashBuffer = await getSubtle().digest('SHA-256', buffer);
+                const hashArray = Array.from(new Uint8Array(hashBuffer));
+                const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+                checksumText.textContent = `체크섬: ${hashHex}`;
+                showToast('체크섬이 생성되었습니다.', 'success');
+            } catch (error) {
+                showToast(error.message, 'error');
+            }
         });
 
         // ============================================
@@ -2965,6 +2519,15 @@
 
         function delay(ms) {
             return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function copyText(text, successMessage, failureMessage = null) {
+            const fail = () => showToast(failureMessage || '클립보드 복사에 실패했습니다.', failureMessage ? 'warning' : 'error');
+            if (!navigator.clipboard) {
+                fail();
+                return;
+            }
+            navigator.clipboard.writeText(text).then(() => showToast(successMessage, 'success'), fail);
         }
 
         function showLoading(text) {
@@ -2986,17 +2549,10 @@
             const container = document.getElementById('toastContainer');
             const toast = document.createElement('div');
             toast.className = `toast ${type}`;
-
-            const icons = {
-                success: '',
-                error: '',
-                warning: ''
-            };
-
-            toast.innerHTML = `
-                <span class="toast-icon">${icons[type]}</span>
-                <span class="toast-message">${message}</span>
-            `;
+            const text = document.createElement('span');
+            text.className = 'toast-message';
+            text.textContent = message;
+            toast.appendChild(text);
 
             container.appendChild(toast);
 
@@ -3004,7 +2560,7 @@
                 toast.style.opacity = '0';
                 toast.style.transform = 'translateX(100%)';
                 setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            }, type === 'success' ? 3000 : 6000);
         }
 
         function settingsSummary(settings) {
@@ -3013,32 +2569,21 @@
             return `${settings.bitsPerChannel}-LSB · ${channels} · ${randomText}`;
         }
 
-        function settingsSummaryFromMeta(meta) {
-            const channels = meta.channels || 'RGB';
-            const randomText = meta.randomize ? '랜덤' : '순차';
-            return `${meta.bits}-LSB · ${channels} · ${randomText}`;
-        }
-
-        function applyMetadataToSettings(meta) {
-            if (!meta || !meta.bits || !meta.channels) return;
-            bitDepthGroup.querySelectorAll('.chip').forEach(chip => {
-                chip.classList.toggle('active', chip.dataset.bits === String(meta.bits));
-            });
-            channelGroup.querySelectorAll('.chip').forEach(chip => {
-                chip.classList.toggle('active', meta.channels.includes(chip.dataset.channel.toUpperCase()));
-            });
-            randomizeToggle.checked = !!meta.randomize;
-            updateCapacityDisplay();
-            showToast('숨김 데이터 설정을 적용했습니다. 시드는 직접 입력하세요.', 'success');
-        }
-
         function loadHistory() {
-            const raw = localStorage.getItem(HISTORY_KEY);
-            return raw ? JSON.parse(raw) : [];
+            try {
+                const parsed = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+                return Array.isArray(parsed) ? parsed : [];
+            } catch (error) {
+                return [];
+            }
         }
 
         function saveHistory(history) {
-            localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            try {
+                localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+            } catch (error) {
+                // storage unavailable (private mode, quota): history is optional
+            }
         }
 
         function addHistoryEntry(entry) {
@@ -3054,21 +2599,26 @@
 
         function renderHistory() {
             const history = loadHistory();
-            historyList.innerHTML = '';
+            historyList.textContent = '';
             if (history.length === 0) {
-                historyList.innerHTML = '<div class="helper-text">저장된 기록이 없습니다.</div>';
+                const empty = document.createElement('div');
+                empty.className = 'helper-text';
+                empty.textContent = '저장된 기록이 없습니다.';
+                historyList.appendChild(empty);
                 return;
             }
             history.forEach(item => {
                 const div = document.createElement('div');
                 div.className = 'history-item';
-                div.innerHTML = `
-                    <span class="badge">${item.mode.toUpperCase()}</span>
-                    <span>${item.fileName || '-'}</span>
-                    <span>${item.resolution || '-'}</span>
-                    <span>${item.settings || '-'}</span>
-                    <span>${item.timestamp}</span>
-                `;
+                const badge = document.createElement('span');
+                badge.className = 'badge';
+                badge.textContent = String(item.mode || '-').toUpperCase();
+                div.appendChild(badge);
+                for (const value of [item.fileName, item.resolution, item.settings, item.timestamp]) {
+                    const span = document.createElement('span');
+                    span.textContent = value ? String(value) : '-';
+                    div.appendChild(span);
+                }
                 historyList.appendChild(div);
             });
         }
@@ -3081,7 +2631,7 @@
 
         // Initial state
         updateButtonState();
-        updateByteCount();
+        updateCapacityDisplay();
         updateRandomSeedState();
         renderHistory();
     </script>

@@ -1,6 +1,6 @@
 # 🔐 Steganography Vault - 기술 문서
 
-이 문서는 웹 기반 이미지 스테가노그래피 도구의 구현 원리와 기술적 세부사항을 심층적으로 설명합니다. LSB(Least Significant Bit) 스테가노그래피 알고리즘, AES-256 암호화, Canvas API를 활용한 픽셀 조작 등 핵심 기술들을 다룹니다.
+이 문서는 웹 기반 이미지 스테가노그래피 도구의 구현 원리와 기술적 세부사항을 심층적으로 설명합니다. LSB(Least Significant Bit) 스테가노그래피 알고리즘, Web Crypto(PBKDF2-SHA256 + AES-256-GCM) 암호화, Canvas API를 활용한 픽셀 조작 등 핵심 기술들을 다룹니다.
 
 ---
 
@@ -9,7 +9,7 @@
 1. [스테가노그래피 이론](#1-스테가노그래피-이론)
 2. [LSB 알고리즘 상세](#2-lsb-알고리즘-상세)
 3. [이진 데이터 표현](#3-이진-데이터-표현)
-4. [AES-256 암호화](#4-aes-256-암호화)
+4. [암호화 (PBKDF2 + AES-256-GCM)](#4-암호화-pbkdf2--aes-256-gcm)
 5. [Canvas API 픽셀 조작](#5-canvas-api-픽셀-조작)
 6. [데이터 인코딩 프로토콜](#6-데이터-인코딩-프로토콜)
 7. [디코딩 프로세스](#7-디코딩-프로세스)
@@ -133,55 +133,47 @@ function setLSB(pixelValue, bit) {
 
 ### 2.5 구현 코드
 
+실제 구현(`index.html`의 `encodeDataInImage`)은 비트 문자열 대신 바이트 배열을 사용하고, 슬롯(데이터를 싣는 채널 바이트) 순서를 `createSlotIterator`가 정합니다.
+
 ```javascript
-/**
- * 이미지 데이터에 비밀 데이터를 LSB 방식으로 삽입
- * 
- * @param {ImageData} imageData - Canvas에서 가져온 픽셀 데이터
- * @param {string} data - 숨길 데이터 (이미 암호화된 상태)
- * @returns {ImageData} - 수정된 이미지 데이터
- */
-function encodeDataInImage(imageData, data) {
+function encodeDataInImage(imageData, data, settings) {
     const pixels = imageData.data;  // Uint8ClampedArray [R,G,B,A,R,G,B,A,...]
-    const binary = stringToBinary(data + DELIMITER);
-    
-    // 32비트 헤더: 데이터 길이 저장
-    const lengthBinary = binary.length.toString(2).padStart(32, '0');
-    const fullData = lengthBinary + binary;
-    
-    // 용량 검사
-    const maxBits = Math.floor(pixels.length * 0.75); // Alpha 채널 제외
-    if (fullData.length > maxBits) {
-        throw new Error('데이터가 이미지 용량을 초과합니다.');
+    const body = new TextEncoder().encode(data + DELIMITER);
+
+    // 프레임 = [32비트 빅엔디언 비트 길이][UTF-8(data + DELIMITER)]
+    const frame = new Uint8Array(4 + body.length);
+    new DataView(frame.buffer).setUint32(0, body.length * 8);
+    frame.set(body, 4);
+
+    const slots = createSlotIterator(pixels, settings);   // 불투명 픽셀의 선택 채널만
+    const totalBits = frame.length * 8;
+    if (totalBits > slots.total * settings.bitsPerChannel) {
+        throw new Error('데이터가 너무 큽니다.');          // 화면에 표시한 용량과 같은 기준
     }
-    
-    let bitIndex = 0;
-    
-    for (let i = 0; i < pixels.length && bitIndex < fullData.length; i++) {
-        // Alpha 채널(투명도)은 건너뜀 - 매 4번째 바이트
-        if ((i + 1) % 4 === 0) continue;
-        
-        // LSB 수정
-        const bit = parseInt(fullData[bitIndex], 10);
-        pixels[i] = (pixels[i] & 0xFE) | bit;
-        bitIndex++;
+
+    const mask = (1 << settings.bitsPerChannel) - 1;
+    for (let bit = 0; bit < totalBits; bit += settings.bitsPerChannel) {
+        const value = /* frame에서 MSB부터 bitsPerChannel 비트 */;
+        const index = slots.next();
+        pixels[index] = (pixels[index] & ~mask) | value;
     }
-    
     return imageData;
 }
 ```
 
-### 2.6 왜 Alpha 채널을 사용하지 않는가?
+- **순차 모드**: 픽셀을 앞에서부터 지연(lazy) 순회하므로 메시지 크기만큼만 읽고 씁니다(전체 인덱스 배열을 만들지 않음).
+- **랜덤 모드**: 사용 가능한 모든 슬롯을 `Uint32Array`에 담아 시드(FNV-1a 해시 → mulberry32 PRNG) 기반 Fisher–Yates로 섞습니다. 완전히 불투명한 이미지에서는 v1과 같은 순서이므로 이전 이미지도 그대로 읽힙니다.
+
+### 2.6 Alpha 채널과 투명 픽셀
 
 ```javascript
 // ImageData.data 구조: [R, G, B, A, R, G, B, A, ...]
 //                       0  1  2  3  4  5  6  7  ...
-
-// Alpha(투명도) 채널을 수정하지 않는 이유:
-// 1. PNG의 투명도 처리 방식에 따라 데이터 손실 가능
-// 2. 투명도가 있는 이미지에서 시각적 차이 발생 가능
-// 3. 일부 뷰어/편집기가 Alpha 값을 정규화함
 ```
+
+- Alpha 채널 자체에는 데이터를 넣지 않습니다.
+- **alpha가 255가 아닌 픽셀(투명·반투명)은 건너뜁니다.** Canvas는 픽셀을 premultiplied alpha로 저장하므로, 투명 픽셀의 RGB는 0이 되고 반투명 픽셀의 RGB는 반올림으로 LSB가 바뀝니다. 이전 버전은 모든 픽셀에 썼기 때문에 투명 영역이 있는 PNG에서 헤더가 깨졌습니다.
+- 인코딩·디코딩·용량 계산 모두 같은 규칙(불투명 픽셀만)을 사용합니다.
 
 ---
 
@@ -255,122 +247,58 @@ UTF-8:     11110000 10011111 10011000 10000000 (4바이트)
 
 ---
 
-## 4. AES-256 암호화
+## 4. 암호화 (PBKDF2 + AES-256-GCM)
 
-### 4.1 AES(Advanced Encryption Standard) 개요
+### 4.1 개요
 
-AES는 미국 국가표준기술연구소(NIST)가 채택한 대칭키 블록 암호 알고리즘입니다.
+키(비밀번호)를 입력하면 브라우저 내장 **Web Crypto API**로 암호화합니다. 외부 라이브러리는 사용하지 않습니다.
 
-| 속성 | 값 |
+| 항목 | 값 |
 |------|-----|
-| 블록 크기 | 128비트 (16바이트) |
-| 키 길이 | 128/192/256비트 |
-| 라운드 수 | 10/12/14 (키 길이에 따라) |
-| 알고리즘 유형 | 대칭키 블록 암호 |
+| 키 파생 | PBKDF2-HMAC-SHA256, **600,000회**, 랜덤 salt 16바이트 |
+| 암호 | AES-256-GCM (인증 암호화: 변조·잘못된 키를 태그 검증으로 탐지) |
+| IV | 랜덤 12바이트 (매 암호화마다 새로 생성) |
+| AAD | 문자열 `STEGO2|E|` |
+| 암호화 대상 | 메시지 **와** 설정 메타데이터(JSON) 전체 |
 
-### 4.2 CryptoJS를 통한 AES 구현
+키를 비워 두면 암호화하지 않고 저장합니다(이미지를 가진 누구나 읽을 수 있음). UI에서 경고합니다.
+
+### 4.2 구현
 
 ```javascript
-/**
- * AES-256 암호화
- * 
- * CryptoJS 내부 동작:
- * 1. 키 파생: PBKDF2 알고리즘으로 비밀번호에서 256비트 키 생성
- * 2. IV 생성: 랜덤 초기화 벡터 생성
- * 3. 패딩: PKCS7 패딩으로 블록 크기 맞춤
- * 4. 암호화: CBC 모드로 AES 암호화 수행
- */
-function encryptAES(plainText, password) {
-    // CryptoJS가 내부적으로 처리:
-    // - salt 생성 및 저장
-    // - PBKDF2로 키 파생
-    // - 랜덤 IV 생성
-    // - CBC 모드 암호화
-    return CryptoJS.AES.encrypt(plainText, password).toString();
+async function deriveAesKey(password, salt) {
+    const baseKey = await crypto.subtle.importKey(
+        'raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 600000, hash: 'SHA-256' },
+        baseKey, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
 
-// 결과 형식 (Base64 인코딩):
-// "U2FsdGVkX1+..." 
-// ↑ "Salted__" 매직 바이트 + salt + 암호문
-```
-
-### 4.3 키 파생 과정
-
-```javascript
-/*
- * PBKDF2 (Password-Based Key Derivation Function 2)
- * 
- * 비밀번호 → 암호화 키 변환 과정
- * 
- * 입력:
- *   - password: 사용자 입력 비밀번호
- *   - salt: 8바이트 랜덤 값 (레인보우 테이블 공격 방지)
- *   - iterations: 반복 횟수 (기본값: 1000)
- *   - keySize: 출력 키 크기 (256비트)
- * 
- * 출력:
- *   - 256비트 AES 키
- *   - 128비트 IV (초기화 벡터)
- */
-
-// 간략화된 PBKDF2 의사 코드
-function deriveKey(password, salt) {
-    let key = password + salt;
-    for (let i = 0; i < 1000; i++) {
-        key = HMAC-SHA256(key, password);
-    }
-    return key.slice(0, 32);  // 256비트
+async function encryptText(plainText, password) {
+    const salt = crypto.getRandomValues(new Uint8Array(16));
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await deriveAesKey(password, salt);
+    const cipher = await crypto.subtle.encrypt(
+        { name: 'AES-GCM', iv, additionalData: new TextEncoder().encode('STEGO2|E|') },
+        key, new TextEncoder().encode(plainText));
+    return base64(salt || iv || cipher);   // cipher 끝 16바이트가 GCM 인증 태그
 }
 ```
 
-### 4.4 CBC 모드 동작
+복호화는 같은 salt/IV로 키를 다시 파생한 뒤 `crypto.subtle.decrypt`를 호출합니다. 키가 틀리거나 데이터가 1비트라도 바뀌면 태그 검증이 실패해 "복호화 실패" 오류가 납니다.
 
-```
-평문 블록:   P1    P2    P3    P4
-             ↓     ↓     ↓     ↓
-XOR with:   IV ←─ C1 ←─ C2 ←─ C3
-             ↓     ↓     ↓     ↓
-AES 암호화:  E     E     E     E
-             ↓     ↓     ↓     ↓
-암호문:     C1    C2    C3    C4
+> Web Crypto는 보안 컨텍스트(HTTPS, `localhost`)에서만 사용할 수 있습니다.
 
-CBC = Cipher Block Chaining
-각 블록이 이전 암호문 블록과 XOR되어 체인 형성
-→ 동일한 평문 블록도 다른 암호문 생성
-```
+### 4.3 이전 형식(v1) 호환
 
-### 4.5 복호화 과정
+이전 버전은 `CryptoJS.AES.encrypt(text, passphrase)`를 사용했습니다. 이는 PBKDF2가 아니라 OpenSSL 호환 **EVP_BytesToKey(MD5, 1회 반복)** 로 키/IV를 만들고 **AES-256-CBC**(PKCS#7, MAC 없음)로 암호화하는 방식이라, 비밀번호 대입 공격에 약하고 무결성 검증이 없습니다.
 
-```javascript
-/**
- * AES-256 복호화
- */
-function decryptAES(cipherText, password) {
-    try {
-        const bytes = CryptoJS.AES.decrypt(cipherText, password);
-        const decrypted = bytes.toString(CryptoJS.enc.Utf8);
-        
-        if (!decrypted) {
-            throw new Error('복호화 실패');
-        }
-        
-        return decrypted;
-    } catch (e) {
-        throw new Error('잘못된 키이거나 데이터가 손상되었습니다.');
-    }
-}
-```
+- 새로 만드는 이미지는 항상 v2 형식을 사용합니다.
+- 페이로드가 v1 형식(`STEGO1|...` 또는 `U2FsdGVkX1...`)일 때만 CryptoJS 4.2.0을 cdnjs에서 **지연 로드**(SRI 무결성 검사 포함)해 복호화합니다. 그 외에는 외부 스크립트를 불러오지 않습니다.
 
-### 4.6 암호화 강도 분석
+### 4.4 암호화 강도에 대한 현실적인 설명
 
-```
-AES-256 무차별 대입 공격(Brute Force):
-- 가능한 키 조합: 2^256 ≈ 1.16 × 10^77
-- 초당 10^18 (엑사) 번 시도 시: 3.67 × 10^51 년 소요
-- 우주 나이(138억 년) × 10^42 배
-
-→ 현재 기술로는 실질적으로 해독 불가능
-```
+AES-256 자체를 무차별 대입하는 것은 불가능에 가깝지만, 실제 공격은 **비밀번호 추측**입니다. PBKDF2 600,000회는 추측 1회의 비용을 높일 뿐, 약한 비밀번호를 안전하게 만들어 주지는 않습니다. "생성" 버튼의 128비트 랜덤 키나 충분히 긴 패스프레이즈를 사용하세요.
 
 ---
 
@@ -392,11 +320,12 @@ const ctx = canvas.getContext('2d', {
  * 이미지를 Canvas에 그리고 픽셀 데이터 추출
  */
 function loadImageData(image) {
-    // Canvas 크기를 이미지에 맞춤
-    canvas.width = image.width;
-    canvas.height = image.height;
+    // Canvas 크기를 이미지에 맞추고(크기 설정 시 초기화) 명시적으로 비움
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     
-    // 이미지 그리기
+    // 이미지 그리기 (이전 내용 위에 알파 합성되지 않도록 빈 캔버스에)
     ctx.drawImage(image, 0, 0);
     
     // 픽셀 데이터 추출
@@ -425,8 +354,8 @@ function loadImageData(image) {
 // 예: 800x600 이미지
 // - 총 픽셀 수: 480,000
 // - 배열 길이: 1,920,000 (480,000 × 4)
-// - 저장 가능 비트: 1,440,000 (Alpha 제외, 480,000 × 3)
-// - 저장 가능 바이트: ~180,000 (180KB)
+// - 저장 가능 비트: 1,440,000 (불투명 이미지, 1-LSB, RGB: 480,000 × 3)
+// - 저장 가능 바이트: ~180,000 (헤더 4바이트·구분자 15바이트 제외)
 ```
 
 ### 5.4 픽셀 수정 및 적용
@@ -435,15 +364,13 @@ function loadImageData(image) {
 // 수정된 데이터를 Canvas에 다시 적용
 ctx.putImageData(modifiedImageData, 0, 0);
 
-// Canvas를 PNG Blob으로 변환
+// Canvas를 PNG Blob으로 변환 (Data URL보다 메모리 효율적)
 canvas.toBlob((blob) => {
-    // Blob 처리
+    // 미리보기/다운로드는 URL.createObjectURL(blob) 사용
 }, 'image/png');
-
-// 또는 Data URL로 변환
-const dataURL = canvas.toDataURL('image/png');
-// "data:image/png;base64,iVBORw0KGgo..."
 ```
+
+인코딩 직후 생성된 PNG Blob을 다시 이미지로 읽어 같은 설정으로 디코딩하고, 원래 페이로드와 일치하는지 검증합니다. Safari·Brave·Firefox 등의 캔버스 지문 방지 기능이 `getImageData` 결과에 노이즈를 섞으면 이 검증이 실패하고 경고가 표시됩니다.
 
 ### 5.5 왜 PNG를 사용하는가?
 
@@ -473,22 +400,32 @@ PNG (무손실 압축):
 ┌──────────────────────────────────────────────────────────────┐
 │                    스테가노 데이터 구조                        │
 ├────────────────┬─────────────────────────┬──────────────────┤
-│   헤더 (32bit) │    암호화된 페이로드     │   종료 구분자     │
-│  데이터 길이    │  AES-256 암호문 (Base64) │ "###STEGO_END###"│
+│   헤더 (32bit) │       페이로드 문자열     │   종료 구분자     │
+│ 뒤따르는 비트 수 │   (UTF-8, 아래 형식)     │ "###STEGO_END###"│
 └────────────────┴─────────────────────────┴──────────────────┘
 
-총 비트 = 32 + (암호문 길이 × 8) + (구분자 길이 × 8)
+총 비트 = 32 + (페이로드 바이트 + 15) × 8
 ```
 
-### 6.1.1 메타데이터 헤더 (v1)
+### 6.1.1 페이로드 형식
 
-현재 구현은 페이로드 앞에 간단한 메타데이터 헤더를 추가합니다. 디코딩 시 숨김 설정(LSB, 채널, 랜덤 여부)을 확인하는 용도로 사용됩니다.
+**v2 (현재)**
 
 ```
-STEGO1|{"v":1,"bits":1,"channels":"RGB","randomize":false}|<암호문>
+키 있음:  STEGO2|E|<base64( salt 16B | IV 12B | AES-GCM 암호문 + 태그 16B )>
+키 없음:  STEGO2|P|{"bits":1,"channels":"RGB","randomize":false,"message":"..."}
 ```
 
-> 랜덤 삽입 시드는 보안상 저장하지 않으며, 디코딩 시 수동 입력이 필요합니다.
+키가 있으면 `{"bits","channels","randomize","message"}` JSON 전체가 암호화되므로, LSB를 읽을 수 있는 사람도 `STEGO2|E|` 버전 표시 외에는 아무것도 알 수 없습니다.
+
+**v1 (이전 버전, 읽기만 지원)**
+
+```
+STEGO1|{"v":1,"bits":1,"channels":"RGB","randomize":false}|<CryptoJS 암호문>
+<CryptoJS 암호문>   (더 이전 버전: "U2FsdGVkX1..."로 시작)
+```
+
+> 랜덤 삽입 시드는 어느 형식에도 저장하지 않으며, 디코딩 시 직접 입력해야 합니다.
 
 ### 6.2 헤더 설계
 
@@ -496,13 +433,15 @@ STEGO1|{"v":1,"bits":1,"channels":"RGB","randomize":false}|<암호문>
 // 32비트 헤더로 최대 2^32 = 약 40억 비트 = 약 500MB 표현 가능
 const HEADER_LENGTH = 32;
 
-function createHeader(dataLength) {
-    // 데이터 길이를 32비트 이진 문자열로 변환
-    return dataLength.toString(2).padStart(HEADER_LENGTH, '0');
+function createHeader(bitLength) {
+    // 뒤따르는 데이터의 비트 수를 32비트 빅엔디언 정수로 기록
+    const header = new Uint8Array(4);
+    new DataView(header.buffer).setUint32(0, bitLength);
+    return header;
 }
 
 // 예: 1000비트 데이터
-// → "00000000000000000000001111101000"
+// → 비트열 00000000000000000000001111101000
 ```
 
 ### 6.3 종료 구분자 (Delimiter)
@@ -523,29 +462,22 @@ const DELIMITER = '###STEGO_END###';
 ### 6.4 전체 인코딩 흐름
 
 ```javascript
-async function encodeMessage(image, message, password) {
-    // 1. 메시지 암호화
-    const encrypted = CryptoJS.AES.encrypt(message, password).toString();
-    // 예: "U2FsdGVkX1+8vQ4Z7..."
-    
-    // 2. 페이로드 생성 (암호문 + 구분자)
-    const payload = encrypted + DELIMITER;
-    
-    // 3. 이진 변환
-    const binaryPayload = stringToBinary(payload);
-    // 예: "01010101001100..."
-    
-    // 4. 헤더 생성
-    const header = binaryPayload.length.toString(2).padStart(32, '0');
-    
-    // 5. 최종 데이터
-    const fullData = header + binaryPayload;
-    
-    // 6. 이미지에 삽입
-    const imageData = getImageData(image);
-    embedDataInPixels(imageData, fullData);
-    
-    return imageData;
+async function encodeMessage(message, password, settings) {
+    // 1. 페이로드 생성 (키가 있으면 PBKDF2 + AES-256-GCM, 설정 메타데이터 포함)
+    const payload = await buildPayload(message, password, settings);
+    // 예: "STEGO2|E|q3J0..."
+
+    // 2. 용량 검사: 화면에 표시한 최대 바이트와 같은 계산
+    //    최대 = floor((불투명 픽셀 × 채널 수 × 비트 깊이 − 32) / 8) − 15
+
+    // 3. 원본 ImageData 복사본에 삽입 (Web Worker 또는 메인 스레드)
+    const encoded = encodeDataInImage(cloneImageData(originalImageData), payload, settings);
+
+    // 4. PNG Blob 생성 후 다시 읽어 검증
+    ctx.putImageData(encoded, 0, 0);
+    const blob = await canvasToBlob(canvas);
+    const ok = await verifyEncodedBlob(blob, payload, settings);
+    return { blob, ok };
 }
 ```
 
@@ -556,7 +488,7 @@ function embedDataInPixels(imageData, binaryData, settings) {
     const pixels = imageData.data;
     let bitIndex = 0;
     
-    // 픽셀 순회 패턴 시각화 (왼쪽→오른쪽, 위→아래)
+    // 픽셀 순회 패턴 시각화 (왼쪽→오른쪽, 위→아래, alpha≠255 픽셀은 건너뜀)
     // ┌─────────────────────┐
     // │ P0→ P1→ P2→ P3→ P4│ 행 0
     // │ P5→ P6→ P7→ P8→ P9│ 행 1
@@ -575,62 +507,46 @@ function embedDataInPixels(imageData, binaryData, settings) {
 ### 7.1 전체 디코딩 흐름
 
 ```javascript
-async function decodeMessage(image, password) {
-    // 1. 이미지에서 픽셀 데이터 추출
-    const imageData = getImageData(image);
-    const pixels = imageData.data;
-    
-    // 2. 헤더 읽기 (처음 32비트)
-    const header = extractBits(pixels, 0, 32);
-    const dataLength = parseInt(header, 2);
-    
-    // 3. 페이로드 읽기
-    const payload = extractBits(pixels, 32, dataLength);
-    
-    // 4. 이진 → 문자열 변환
-    const encrypted = binaryToString(payload);
-    
-    // 5. 구분자 확인 및 제거
-    const delimiterIndex = encrypted.indexOf(DELIMITER);
-    if (delimiterIndex === -1) {
-        throw new Error('유효한 스테가노 데이터가 아닙니다.');
-    }
-    const cipherText = encrypted.substring(0, delimiterIndex);
-    
-    // 6. 복호화
-    const plainText = decryptAES(cipherText, password);
-    
-    return plainText;
+async function decodeMessage(imageData, password, uiSettings) {
+    // 1. 숨김 데이터 탐색 (detectPayload)
+    //    현재 UI 설정 → 순차 모드의 모든 조합(1/2-LSB × 7가지 채널 조합)
+    //    → 시드가 입력된 경우 랜덤 모드(현재 채널, 1/2-LSB) 순으로 시도하고,
+    //    헤더·구분자·알려진 접두사(STEGO2|, STEGO1|, U2FsdGVkX1)가 맞는 첫 결과를 사용
+    const { payload, settings } = detectPayload(imageData, uiSettings);
+
+    // 2. 찾은 설정을 UI에 반영
+    applySettingsToUI(settings);
+
+    // 3. 형식별 처리
+    //    STEGO2|P| → JSON 그대로
+    //    STEGO2|E| → PBKDF2 + AES-256-GCM 복호화
+    //    STEGO1| / U2FsdGVkX1 → CryptoJS 지연 로드 후 이전 방식으로 복호화
+    const { message } = await openPayload(payload, password);
+    return message;
 }
 ```
+
+"숨김 데이터 검사" 버튼도 같은 탐색을 사용하므로, 현재 설정이 달라도 실제 설정(비트 깊이·채널·순서)과 형식을 알려 줍니다.
 
 ### 7.2 비트 추출 함수
 
 ```javascript
-function extractBits(pixels, startBit, count) {
-    let binary = '';
-    let pixelIndex = 0;
-    let bitsRead = 0;
-    let bitsSkipped = 0;
-    
-    // startBit까지 건너뛰기
-    while (bitsSkipped < startBit) {
-        if ((pixelIndex + 1) % 4 !== 0) {  // Alpha 채널 제외
-            bitsSkipped++;
+function decodeDataFromImage(imageData, settings) {
+    const slots = createSlotIterator(imageData.data, settings);   // 인코딩과 같은 슬롯 순서
+    const mask = (1 << settings.bitsPerChannel) - 1;
+    const readByte = () => {
+        let value = 0;
+        for (let i = 0; i < 8 / settings.bitsPerChannel; i++) {
+            value = (value << settings.bitsPerChannel) | (imageData.data[slots.next()] & mask);
         }
-        pixelIndex++;
-    }
-    
-    // count개의 비트 읽기
-    while (bitsRead < count && pixelIndex < pixels.length) {
-        if ((pixelIndex + 1) % 4 !== 0) {
-            binary += (pixels[pixelIndex] & 1).toString();
-            bitsRead++;
-        }
-        pixelIndex++;
-    }
-    
-    return binary;
+        return value;
+    };
+
+    const bitLength = /* readByte() 4번으로 32비트 헤더 */;
+    // 0 이하, 8의 배수가 아님, 용량 초과 → "숨겨진 데이터가 없거나 손상됨"
+    const bytes = /* bitLength / 8 바이트 읽기 */;
+    const text = new TextDecoder().decode(bytes);
+    return text.substring(0, text.indexOf(DELIMITER));
 }
 ```
 
@@ -659,13 +575,13 @@ const lsb = pixelValue & 1;
 │   - LSB 삽입으로 시각적 감지 방지                       │
 │   - 통계적 분석 없이는 데이터 존재 확인 어려움          │
 ├─────────────────────────────────────────────────────────┤
-│ Layer 2: AES-256 암호화 (데이터 내용 보호)              │
-│   - 무차별 대입 실질적 불가능                           │
-│   - 키 없이 내용 해독 불가                              │
+│ Layer 2: AES-256-GCM 암호화 (데이터 내용 보호, 선택)    │
+│   - PBKDF2-SHA256 600,000회로 키 파생                   │
+│   - 강도는 결국 비밀번호(키)의 엔트로피에 달림          │
 ├─────────────────────────────────────────────────────────┤
 │ Layer 1: 클라이언트 사이드 처리 (전송 보안)             │
-│   - 서버로 데이터 전송 없음                             │
-│   - 네트워크 감청 위험 없음                             │
+│   - 이미지·메시지·키를 서버로 전송하지 않음             │
+│   - 외부 요청은 v1 이미지 복호화 시 CryptoJS 로드뿐     │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -693,11 +609,13 @@ const lsb = pixelValue & 1;
 
 #### 3) 암호 분석 공격 (Cryptanalysis)
 ```
-공격: AES-256 암호화 해독 시도
-방어: 
-  - 2^256 키 공간
-  - PBKDF2 키 파생으로 약한 비밀번호도 강화
-위험도: ★☆☆☆☆ (매우 낮음, 강력한 키 사용 시)
+공격: 비밀번호 오프라인 대입 (이미지에서 salt·IV·암호문을 추출한 뒤)
+방어:
+  - PBKDF2-SHA256 600,000회로 추측 1회 비용 증가
+  - AES-GCM 태그로 변조 탐지
+한계: 약한 비밀번호는 여전히 추측 가능 → 랜덤 생성 키 권장
+위험도: ★☆☆☆☆ (강력한 키 사용 시) / ★★★★☆ (짧은 비밀번호)
+참고: v1 이미지는 EVP_BytesToKey(MD5, 1회)라 대입 공격에 훨씬 약함
 ```
 
 #### 4) 사회공학적 공격
@@ -710,40 +628,26 @@ const lsb = pixelValue & 1;
 
 ### 8.3 키 강도 분석
 
+UI의 강도 표시는 `길이 × log2(문자 집합 크기)`로 엔트로피를 대략 추정합니다(사전 단어·반복 패턴은 고려하지 않으므로 상한값에 가깝습니다).
+
 ```javascript
-function analyzePasswordStrength(password) {
-    let score = 0;
-    
-    // 길이 점수
-    if (password.length >= 8) score++;
-    if (password.length >= 12) score++;
-    if (password.length >= 16) score++;
-    
-    // 복잡성 점수
-    if (/[a-z]/.test(password)) score++;
-    if (/[A-Z]/.test(password)) score++;
-    if (/[0-9]/.test(password)) score++;
-    if (/[^a-zA-Z0-9]/.test(password)) score++;
-    
-    // 엔트로피 추정
-    let charsetSize = 0;
-    if (/[a-z]/.test(password)) charsetSize += 26;
-    if (/[A-Z]/.test(password)) charsetSize += 26;
-    if (/[0-9]/.test(password)) charsetSize += 10;
-    if (/[^a-zA-Z0-9]/.test(password)) charsetSize += 32;
-    
-    const entropy = Math.log2(Math.pow(charsetSize, password.length));
-    
-    return { score, entropy };
+function estimatePasswordBits(password) {
+    let pool = 0;
+    if (/[a-z]/.test(password)) pool += 26;
+    if (/[A-Z]/.test(password)) pool += 26;
+    if (/[0-9]/.test(password)) pool += 10;
+    if (/[\x20-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/.test(password)) pool += 33;   // ASCII 특수문자
+    if (/[^\x00-\x7F]/.test(password)) pool += 100;       // 한글 등 비ASCII
+    return Array.from(password).length * Math.log2(Math.max(pool, 2));
 }
 
 /*
- * 엔트로피 해석:
+ * 표시 기준:
  * - < 28 비트: 매우 약함
- * - 28-35 비트: 약함
- * - 36-59 비트: 적당함
- * - 60-127 비트: 강함
- * - 128+ 비트: 매우 강함
+ * - 28-39 비트: 약함
+ * - 40-59 비트: 보통
+ * - 60-79 비트: 강함
+ * - 80+ 비트: 매우 강함 (생성 키 32자리 hex ≈ 165비트 추정, 실제 128비트)
  */
 ```
 
@@ -800,35 +704,26 @@ async function processInChunks(imageData, chunkSize = 100000) {
 ### 9.2 Web Worker 활용 (고급)
 
 ```javascript
-// main.js
-const worker = new Worker('stego-worker.js');
+// 별도 파일 없이, 메인 스크립트의 함수 소스를 Blob으로 묶어 Worker를 만듦
+// (메인 스레드와 Worker가 같은 코드를 사용)
+const workerCode = [
+    `const HEADER_LENGTH = 32;`,
+    `const DELIMITER = "###STEGO_END###";`,
+    ...[createSlotIterator, encodeDataInImage, decodeDataFromImage, detectPayload /* ... */]
+        .map(fn => fn.toString()),
+    'self.onmessage = handleWorkerMessage;'
+].join('\n');
+const worker = new Worker(URL.createObjectURL(new Blob([workerCode])));
 
-worker.postMessage({
-    type: 'encode',
-    imageData: imageData,
-    data: encryptedData
-});
-
-worker.onmessage = (e) => {
-    const modifiedImageData = e.data;
-    ctx.putImageData(modifiedImageData, 0, 0);
-};
-
-// stego-worker.js
-self.onmessage = (e) => {
-    const { type, imageData, data } = e.data;
-    
-    if (type === 'encode') {
-        const result = encodeDataInImage(imageData, data);
-        self.postMessage(result);
-    }
-};
+// 작업: encode / decode / detect. 응답은 { id, result } 또는 { id, error }.
+// worker의 error / messageerror 이벤트(메모리 부족 등)도 처리해
+// 로딩 오버레이를 닫고 Worker를 재생성하도록 함.
 ```
 
 ### 9.3 메모리 관리
 
 ```javascript
-// Canvas 크기 제한
+// (예시 - 현재 미구현) Canvas 크기 제한
 const MAX_DIMENSION = 4096;
 
 function resizeIfNeeded(image) {
@@ -874,6 +769,8 @@ measurePerformance(encodeDataInImage, imageData, binaryData);
 | **JPEG 지원** | 손실 압축으로 데이터 손상 | PNG 전용 또는 JPEG 저항 기법 |
 | **용량 제한** | 이미지 크기에 의존 | 다중 이미지 분산 저장 |
 | **단일 채널** | RGB만 사용 | DCT, DWT 기반 방법 |
+| **투명 영역** | alpha≠255 픽셀은 사용하지 않아 용량 감소 | 불투명 이미지 사용 |
+| **캔버스 노이즈** | 지문 방지 기능이 픽셀을 바꾸면 데이터 손상 | 인코딩 후 자동 재검증, 다른 브라우저 사용 |
 
 ### 10.2 고급 스테가노그래피 기법
 
@@ -928,22 +825,23 @@ function set2LSB(value, bits) {
 
 ```javascript
 // 상수 정의
-const DELIMITER = '###STEGO_END###';     // 데이터 종료 마커
+const DELIMITER = '###STEGO_END###';     // 데이터 종료 마커 (15바이트)
 const HEADER_LENGTH = 32;                 // 길이 헤더 비트 수
 const MAX_FILE_SIZE = 10 * 1024 * 1024;   // 최대 파일 크기 (10MB)
-const CAPACITY_SAFETY = 0.7;              // 안전 용량 비율 (70%)
+const PBKDF2_ITERATIONS = 600000;         // PBKDF2-SHA256 반복 횟수
+const SALT_BYTES = 16, IV_BYTES = 12, GCM_TAG_BYTES = 16;
 
-// 용량 계산
-function calculateCapacity(width, height) {
-    const totalPixels = width * height;
-    const bitsAvailable = totalPixels * 3 * CAPACITY_SAFETY; // RGB만
-    const bytesAvailable = Math.floor(bitsAvailable / 8);
-    return bytesAvailable;
+// 용량 계산 (화면 표시와 인코딩 검사에 같은 식 사용, 안전 계수 없음)
+function getMaxPayloadBytes(opaquePixels, channelCount, bitsPerChannel) {
+    const capacityBits = opaquePixels * channelCount * bitsPerChannel;
+    return Math.floor((capacityBits - HEADER_LENGTH) / 8) - 15;   // 헤더·구분자 제외
 }
 
-// 예: 1920×1080 이미지
-// → 2,073,600 픽셀 × 3 채널 × 0.7 = 4,354,560 비트
-// → 544,320 바이트 ≈ 531 KB
+// 예: 1920×1080 불투명 이미지, 1-LSB, RGB
+// → 2,073,600 픽셀 × 3 채널 = 6,220,800 비트
+// → 777,581 바이트 ≈ 759 KB (페이로드 문자열 기준)
+// 키를 쓰면 페이로드 = 9 + base64(44 + 메시지 JSON) 바이트이므로
+// 실제 메시지는 이보다 약 25% 적게 들어감
 ```
 
 ---
@@ -952,7 +850,8 @@ function calculateCapacity(width, height) {
 
 1. **Steganography and Digital Watermarking** - Katzenbeisser & Petitcolas
 2. **Information Hiding: Steganography and Watermarking** - Wayner
-3. **CryptoJS Documentation** - https://cryptojs.gitbook.io/docs/
+3. **Web Crypto API - MDN** - https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API
+   (이전 형식 호환용: CryptoJS Documentation - https://cryptojs.gitbook.io/docs/)
 4. **Canvas API - MDN** - https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API
 5. **AES Specification (FIPS 197)** - NIST
 
