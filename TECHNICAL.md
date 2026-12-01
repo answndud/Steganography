@@ -413,7 +413,7 @@ PNG (무손실 압축):
 
 ```
 키 있음:  STEGO2|E|<base64( salt 16B | IV 12B | AES-GCM 암호문 + 태그 16B )>
-키 없음:  STEGO2|P|{"bits":1,"channels":"RGB","randomize":false,"message":"..."}
+키 없음:  STEGO2|P|{...}  (읽기만 지원 — 인코딩 시 키 필수)
 ```
 
 키가 있으면 `{"bits","channels","randomize","message"}` JSON 전체가 암호화되므로, LSB를 읽을 수 있는 사람도 `STEGO2|E|` 버전 표시 외에는 아무것도 알 수 없습니다.

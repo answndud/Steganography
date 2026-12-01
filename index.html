@@ -1742,7 +1742,9 @@
             const hasImage = currentImage !== null;
             const hasText = secretText.value.trim().length > 0;
 
-            encodeBtn.disabled = !(hasImage && hasText);
+            // A key is required to encode; STEGO2|P| (unencrypted) payloads are only read, never written.
+            const hasEncodeKey = encodePassword.value.length > 0;
+            encodeBtn.disabled = !(hasImage && hasText && hasEncodeKey);
             decodeBtn.disabled = !hasImage;
             verifyBtn.disabled = !hasImage;
         }
