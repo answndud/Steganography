@@ -75,29 +75,16 @@
             margin: 0 auto 0 0;
         }
 
-        /* Buttons: native system look */
+        /* Buttons: plain browser default look. The reset above zeroes
+           padding and corner rounding; buttons get theirs back. */
         button {
-            appearance: auto;
-            background: buttonface;
-            color: buttontext;
-            border: 2px outset buttonborder;
-            transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
-        }
-
-        button:disabled {
-            color: GrayText;
-        }
-
-        .mode-tab:not(.active):hover,
-        .small-btn:hover,
-        .btn-generate:hover,
-        .btn-secondary:hover {
-            border-color: var(--accent-primary);
+            padding: revert;
+            border-radius: revert !important;
         }
 
         .mode-tab.active,
         .chip.active {
-            border-style: inset;
+            font-weight: bold;
         }
 
         /* Mode Tabs */
@@ -109,10 +96,6 @@
         }
 
         .mode-tab {
-            padding: 0.45rem 0.9rem;
-            cursor: pointer;
-            font-size: 0.9rem;
-            font-weight: 600;
             display: flex;
             align-items: center;
             gap: 0.5rem;
@@ -268,11 +251,6 @@
             font-size: 0.9rem;
         }
 
-        .file-item button {
-            cursor: pointer;
-            font-size: 1rem;
-        }
-
         .settings-section {
             margin-top: 0.9rem;
             padding: 0.75rem;
@@ -294,12 +272,6 @@
             display: flex;
             flex-wrap: wrap;
             gap: 0.5rem;
-        }
-
-        .chip {
-            padding: 0.3rem 0.55rem;
-            font-size: 0.8rem;
-            cursor: pointer;
         }
 
         .toggle-row {
@@ -326,12 +298,6 @@
             flex-wrap: wrap;
             gap: 0.5rem;
             margin-top: 0.75rem;
-        }
-
-        .small-btn {
-            padding: 0.3rem 0.55rem;
-            cursor: pointer;
-            font-size: 0.8rem;
         }
 
         .helper-text {
@@ -482,14 +448,6 @@
             position: absolute;
             right: 1rem;
             top: 50%;
-            cursor: pointer;
-            font-size: 1.2rem;
-        }
-
-        .btn-generate {
-            padding: 0.55rem 0.85rem;
-            cursor: pointer;
-            font-size: 0.9rem;
         }
 
         .password-strength {
@@ -529,24 +487,10 @@
 
         .btn {
             flex: 1;
-            padding: 0.55rem 0.85rem;
-            font-size: 0.9rem;
-            font-weight: 600;
-            cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 0.5rem;
-        }
-
-        .btn-primary:hover {
-            filter: brightness(1.05);
-        }
-
-        .btn-primary:disabled {
-            opacity: 0.5;
-            cursor: not-allowed;
-            filter: none;
         }
 
         /* Result Section */
@@ -784,7 +728,7 @@
             text-decoration: underline;
         }
 
-        button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible {
+        input:focus-visible, textarea:focus-visible, select:focus-visible, a:focus-visible {
             outline: auto;
             outline-offset: 2px;
         }
@@ -1027,7 +971,7 @@
                             <span class="result-title">
                                  추출된 메시지
                             </span>
-                            <button class="btn btn-secondary" id="copyDecoded" style="padding: 0.5rem 1rem;">
+                            <button class="btn btn-secondary" id="copyDecoded">
                                  복사
                             </button>
                         </div>
