@@ -1,4 +1,4 @@
-# 🔐 Steganography Vault - 기술 문서
+# 스테가노그래피 - 기술 문서
 
 이 문서는 웹 기반 이미지 스테가노그래피 도구의 구현 원리와 기술적 세부사항을 심층적으로 설명합니다. LSB(Least Significant Bit) 스테가노그래피 알고리즘, Web Crypto(PBKDF2-SHA256 + AES-256-GCM) 암호화, Canvas API를 활용한 픽셀 조작 등 핵심 기술들을 다룹니다.
 
@@ -463,19 +463,18 @@ const DELIMITER = '###STEGO_END###';
 
 ```javascript
 async function encodeMessage(message, password, settings) {
-    // 1. 페이로드 생성 (키가 있으면 PBKDF2 + AES-256-GCM, 설정 메타데이터 포함)
+    // 1. 페이로드 생성 (PBKDF2 + AES-256-GCM, 설정 메타데이터 포함)
     const payload = await buildPayload(message, password, settings);
     // 예: "STEGO2|E|q3J0..."
 
     // 2. 용량 검사: 화면에 표시한 최대 바이트와 같은 계산
     //    최대 = floor((불투명 픽셀 × 채널 수 × 비트 깊이 − 32) / 8) − 15
 
-    // 3. 원본 ImageData 복사본에 삽입 (Web Worker 또는 메인 스레드)
+    // 3. 원본 ImageData 복사본에 삽입 (Web Worker, 실패하면 메인 스레드)
     const encoded = encodeDataInImage(cloneImageData(originalImageData), payload, settings);
 
     // 4. PNG Blob 생성 후 다시 읽어 검증
-    ctx.putImageData(encoded, 0, 0);
-    const blob = await canvasToBlob(canvas);
+    const blob = await encodePng(encoded);
     const ok = await verifyEncodedBlob(blob, payload, settings);
     return { blob, ok };
 }
@@ -507,26 +506,20 @@ function embedDataInPixels(imageData, binaryData, settings) {
 ### 7.1 전체 디코딩 흐름
 
 ```javascript
-async function decodeMessage(imageData, password, uiSettings) {
-    // 1. 숨김 데이터 탐색 (detectPayload)
-    //    현재 UI 설정 → 순차 모드의 모든 조합(1/2-LSB × 7가지 채널 조합)
-    //    → 시드가 입력된 경우 랜덤 모드(현재 채널, 1/2-LSB) 순으로 시도하고,
-    //    헤더·구분자·알려진 접두사(STEGO2|, STEGO1|, U2FsdGVkX1)가 맞는 첫 결과를 사용
-    const { payload, settings } = detectPayload(imageData, uiSettings);
+// 1. 사진을 선택하면 바로 탐색 (키 불필요)
+//    시드가 있으면 랜덤 모드의 모든 조합을 먼저, 이어서 순차 모드의 모든 조합
+//    (1/2-LSB × 7가지 채널 조합)을 시도하고, 헤더·구분자·알려진 접두사
+//    (STEGO2|, STEGO1|, U2FsdGVkX1)가 맞는 첫 결과를 사용. 없으면 null
+const found = detectPayload(imageData, seed);   // { payload, settings }
 
-    // 2. 찾은 설정을 UI에 반영
-    applySettingsToUI(settings);
-
-    // 3. 형식별 처리
-    //    STEGO2|P| → JSON 그대로
-    //    STEGO2|E| → PBKDF2 + AES-256-GCM 복호화
-    //    STEGO1| / U2FsdGVkX1 → CryptoJS 지연 로드 후 이전 방식으로 복호화
-    const { message } = await openPayload(payload, password);
-    return message;
-}
+// 2. 형식별 처리
+//    STEGO2|P| → 키 없이 바로 표시
+//    STEGO2|E| → PBKDF2 + AES-256-GCM 복호화
+//    STEGO1| / U2FsdGVkX1 → CryptoJS 지연 로드 후 이전 방식으로 복호화
+const { message } = await openPayload(found.payload, key);
 ```
 
-"숨김 데이터 검사" 버튼도 같은 탐색을 사용하므로, 현재 설정이 달라도 실제 설정(비트 깊이·채널·순서)과 형식을 알려 줍니다.
+탐색 결과가 화면의 결론(메시지 있음, 찾지 못함, 재압축 가능성)을 정합니다. 새로 열기를 시도할 때는 이전에 꺼낸 메시지를 먼저 지웁니다.
 
 ### 7.2 비트 추출 함수
 
@@ -628,28 +621,11 @@ const lsb = pixelValue & 1;
 
 ### 8.3 키 강도 분석
 
-UI의 강도 표시는 `길이 × log2(문자 집합 크기)`로 엔트로피를 대략 추정합니다(사전 단어·반복 패턴은 고려하지 않으므로 상한값에 가깝습니다).
+길이와 문자 종류로 계산한 엔트로피는 `password123456` 같은 키를 과대평가하므로 점수를 표시하지 않습니다. 대신 `isWeakKey()`가 빨리 추측할 수 있는 키만 골라 경고하고 랜덤 키 생성을 권합니다. 경고가 없다고 강한 키라는 뜻은 아닙니다.
 
-```javascript
-function estimatePasswordBits(password) {
-    let pool = 0;
-    if (/[a-z]/.test(password)) pool += 26;
-    if (/[A-Z]/.test(password)) pool += 26;
-    if (/[0-9]/.test(password)) pool += 10;
-    if (/[\x20-\x2F\x3A-\x40\x5B-\x60\x7B-\x7E]/.test(password)) pool += 33;   // ASCII 특수문자
-    if (/[^\x00-\x7F]/.test(password)) pool += 100;       // 한글 등 비ASCII
-    return Array.from(password).length * Math.log2(Math.max(pool, 2));
-}
-
-/*
- * 표시 기준:
- * - < 28 비트: 매우 약함
- * - 28-39 비트: 약함
- * - 40-59 비트: 보통
- * - 60-79 비트: 강함
- * - 80+ 비트: 매우 강함 (생성 키 32자리 hex ≈ 165비트 추정, 실제 128비트)
- */
-```
+- 10자 미만
+- 서로 다른 문자가 6개 미만
+- 흔한 단어와 4자리 이상 연속 숫자를 뺀 나머지가 6자 미만
 
 ### 8.4 랜덤 키 생성
 
@@ -717,7 +693,7 @@ const worker = new Worker(URL.createObjectURL(new Blob([workerCode])));
 
 // 작업: encode / decode / detect. 응답은 { id, result } 또는 { id, error }.
 // worker의 error / messageerror 이벤트(메모리 부족 등)도 처리해
-// 로딩 오버레이를 닫고 Worker를 재생성하도록 함.
+// Worker를 버리고 같은 작업을 메인 스레드에서 다시 실행함.
 ```
 
 ### 9.3 메모리 관리
@@ -857,5 +833,5 @@ function getMaxPayloadBytes(opaquePixels, channelCount, bitsPerChannel) {
 
 ---
 
-*이 문서는 Steganography Vault 프로젝트의 기술적 구현 세부사항을 설명합니다.*
+*이 문서는 스테가노그래피 프로젝트의 기술적 구현 세부사항을 설명합니다.*
 *보안 관련 결정은 전문가와 상담하시기 바랍니다.*
